@@ -11,6 +11,7 @@ import SpinnerWithSize from '../common/spinnerWithSize'
 import { armedPresetPatch } from '../../utils/armedLegendPreset'
 import { isLegendPresetType } from '../../types/legend'
 import { generateUUID } from '../../utils/misc'
+import { buildPointRecord } from '../../utils/pointRecord'
 import { prefetchElementModule } from '../../elementModules'
 import { useBaseContext } from '../../views/Base/baseContext'
 import { useMediaQueryUtils } from '../../constants/exportHooks'
@@ -24,9 +25,6 @@ import {
     ELEMENT_DEFAULTS,
     CIRCLE_DEFAULTS,
     CIRCLE_LABEL_COLOR,
-    POINT_COLOR,
-    POINT_RADIUS,
-    DEFAULT_RESIST,
     DRAW_MODE_KEY,
     DRAW_TYPE_KEY,
     DRAW_PROPS_KEY,
@@ -224,40 +222,13 @@ const PrimarySidebar = ({ chromeShown }: PrimarySidebarProps): ReactElement => {
         togglePencilMode(false)
         togglePointer(false)
 
-        const userId = localStorage.getItem('userId')
         const generateId = generateUUID()
-        const geoDef = ELEMENT_DEFAULTS.point
-
-        const shapeData: ComponentRecord = {
+        const shapeData = buildPointRecord({
             id: generateId,
-            componentType: 'point',
-            linewidth: geoDef.linewidth,
-            strokeType: null,
-            stroke: POINT_COLOR,
-            children: {},
-            ...geometryFields(pointGeometry(-9999, -9999), {
-                label: '',
-                resist: DEFAULT_RESIST,
-                textFontSize: pointLabelSizeFor(defaultTextSize),
-                ...(defaultTextFontFamily && {
-                    textFontFamily: defaultTextFontFamily,
-                }),
-            }),
-            x1: 0,
-            x2: 0,
-            y1: 0,
-            y2: 0,
             baseId,
-            baseName: null,
-            isDummy: null,
-            createdAt: null,
-            width: POINT_RADIUS * 2,
-            height: POINT_RADIUS * 2,
-            fill: POINT_COLOR,
-            textColor: null,
-            updatedBy: userId,
-            ...armedPresetPatch('point'),
-        }
+            textSize: defaultTextSize,
+            textFontFamily: defaultTextFontFamily,
+        })
 
         updateLastAddedElement(shapeData)
         localStorage.setItem(POINT_PLACE_MODE_KEY, 'true')

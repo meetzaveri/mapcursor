@@ -1,0 +1,62 @@
+.mc-place-marker {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.mc-place-marker__point {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: auto;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+    animation: mc-place-pop 220ms cubic-bezier(0.2, 0.8, 0.2, 1.4) both;
+}
+
+.mc-place-marker__chip {
+    position: absolute;
+    left: 18px;
+    top: -18px;
+    pointer-events: auto;
+    white-space: nowrap;
+    animation: mc-place-chip 200ms ease-out 120ms backwards;
+}
+
+@keyframes mc-place-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+}
+
+@keyframes mc-place-chip {
+    from {
+        opacity: 0;
+        transform: translateX(-6px);
+    }
+}
+
+@media (max-width: 767px) {
+    .mc-place-marker__chip {
+        left: 0;
+        top: 20px;
+        transform: translateX(-50%);
+        animation-name: mc-place-chip-below;
+    }
+}
+
+@keyframes mc-place-chip-below {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -6px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mc-place-marker__point,
+    .mc-place-marker__chip {
+        animation: none;
+    }
+}

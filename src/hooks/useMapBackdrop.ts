@@ -13,7 +13,7 @@ type MapBackdropModule = typeof import('../baseTypes/mapBackdrop')['mapBackdrop'
 
 export const BASE_ROOT_ID = 'mc-base-root'
 
-const FIRST_PAINT_FALLBACK_MS = 3500
+const FIRST_PAINT_FALLBACK_MS = 10000
 
 export interface MapBackdropOptions {
     baseId: string
@@ -100,6 +100,10 @@ export function useMapBackdrop({
             mountingRef.current = false
         }
     }, [saveConfig, markFirstPaint])
+
+    useEffect(() => {
+        void mount()
+    }, [mount])
 
     const handleCameraChange = useCallback(
         (camera: CameraChangeEvent): void => {

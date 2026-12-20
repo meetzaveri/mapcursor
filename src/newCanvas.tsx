@@ -134,6 +134,7 @@ import { isSelectPanMode, isPanMode } from './utils/drawModeUtils'
 import { wheelZoomStep } from './utils/wheelZoom'
 import { scheduleRender } from './utils/renderScheduler'
 import { installRenderOrigin } from './canvas/renderOrigin'
+import { createCameraFlight } from './canvas/cameraFlight'
 import { E2E_HOOKS } from './utils/e2eHooks'
 import { SELECTION_CHROME_ATTR } from './utils/svgExportShared'
 import { computeCounterScale } from './utils/counterScale'
@@ -3352,8 +3353,59 @@ function addZUI(
         return { left, top, right, bottom }
     }
 
+    const viewportSize = (): { vw: number; vh: number } => ({
+        vw: domElement.clientWidth || two.width,
+        vh: domElement.clientHeight || two.height,
+    })
+
+    const cameraFlight = createCameraFlight({
+        element: domElement,
+        readView: () => {
+            const { vw, vh } = viewportSize()
+            if (!vw || !vh || !zui.scale) return null
+            const [x, y] = zui.surfaceMatrix
+                .inverse()
+                .multiply(vw / 2, vh / 2, 1)
+            return { x, y, width: vw / zui.scale }
+        },
+        applyView: ({ x, y, width }) => {
+            const { vw, vh } = viewportSize()
+            if (!vw || !vh) return
+            const scale = Math.max(
+                zui.limits.scale.min,
+                Math.min(zui.limits.scale.max, vw / width)
+            )
+            zui.reset()
+            zui.zoomSet(scale, 0, 0)
+            const [curX, curY] = zui.surfaceMatrix.multiply(x, y, 1)
+            zui.translateSurface(vw / 2 - curX, vh / 2 - curY)
+            window.dispatchEvent(
+                new CustomEvent('zoomChanged', { detail: { scale: zui.scale } })
+            )
+            cullOnCameraChange()
+            scheduleRender(two)
+            onCameraChangeRef?.current?.({
+                scale: two.scene.scale as number,
+                tx: two.scene.translation.x,
+                ty: two.scene.translation.y,
+            })
+        },
+        settle: scheduleViewportSave,
+    })
+
     return {
         zui,
+        flyToSurface: (
+            x: number,
+            y: number,
+            scale: number,
+            onDone?: (completed: boolean) => void
+        ): void => {
+            const { vw } = viewportSize()
+            if (!vw || !scale) return
+            cameraFlight.fly({ x, y, width: vw / scale }, onDone)
+        },
+        cancelFlight: cameraFlight.cancel,
         notifyCameraChange: (): void => {
             onCameraChangeRef?.current?.({
                 scale: two.scene.scale as number,
@@ -3470,8 +3522,8 @@ function addZUI(
             }
         },
         centerOnSurface: (x: number, y: number, scale?: number): void => {
-            const vw = domElement.clientWidth || two.width
-            const vh = domElement.clientHeight || two.height
+            cameraFlight.cancel()
+            const { vw, vh } = viewportSize()
             if (!vw || !vh) return
 
             const nextScale = Math.max(

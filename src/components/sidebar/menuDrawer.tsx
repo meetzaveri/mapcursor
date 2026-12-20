@@ -12,6 +12,7 @@ import SettingsModal from './settingsModal'
 import PlaceSearchModal from './placeSearchModal'
 import LegendPanelModal from '../legend/legendPanelModal'
 import LegendIcon from '../../icons/legendIcon'
+import SearchIcon from '../../icons/searchIcon'
 import { useMediaQueryUtils } from '../../constants/exportHooks'
 import HelpIcon from '../../assets/help.svg?react'
 import SettingsIcon from '../../assets/settings.svg?react'
@@ -121,24 +122,6 @@ const UploadIcon = (): ReactElement => (
             strokeWidth="1.1"
             strokeLinecap="round"
             strokeLinejoin="round"
-        />
-    </svg>
-)
-
-const SearchIcon = (): ReactElement => (
-    <svg
-        width="14"
-        height="14"
-        viewBox="0 0 14 14"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-    >
-        <circle cx="6.25" cy="6.25" r="4" stroke="currentColor" strokeWidth="1.1" />
-        <path
-            d="M9.25 9.25L12 12"
-            stroke="currentColor"
-            strokeWidth="1.1"
-            strokeLinecap="round"
         />
     </svg>
 )
@@ -618,7 +601,12 @@ const MenuDrawer = (): ReactElement => {
             <PlaceSearchModal
                 open={showPlaceSearch}
                 onClose={(): void => setShowPlaceSearch(false)}
-                onPick={(place): void => goToPlace?.(place.anchor)}
+                onPick={(place): void =>
+                    goToPlace?.(place.anchor, {
+                        name: place.name,
+                        countryCode: place.countryCode,
+                    })
+                }
             />
 
             <LegendPanelModal
