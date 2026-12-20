@@ -185,6 +185,7 @@ export const mapBackdrop = {
             addAirportLabels(map)
         })
         map.once('load', () => ctx.onFirstPaint())
+        map.once('error', () => ctx.onFirstPaint())
 
         const handle: MapHandle = {
             map,

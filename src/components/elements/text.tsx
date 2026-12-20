@@ -28,6 +28,7 @@ import { readProperties, setProperties } from '../../utils/geometry'
 import { isPanMode } from '../../utils/drawModeUtils'
 import { pathHitsSelectionChrome } from '../../utils/canvasChrome'
 import { svgTextScreenRect } from '../../utils/svgTextRect'
+import { followEditorAnchor } from '../../utils/editorAnchor'
 import { clampTextSizeOnScreen } from '../../utils/textResize'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -363,12 +364,23 @@ function Text(props: ElementProps): ReactElement {
             if (!groupDomElem) return
 
             const fontSize = twoText.size || 36
-            const cssFontSize = fontSize * effectiveScale()
-            const lineH = Math.ceil(cssFontSize * 1.6)
-            const vertPad = Math.ceil((lineH - cssFontSize) / 2) + 4
+            const baseFontSize = fontSize * effectiveScale()
+            let cssFontSize = baseFontSize
+            let lineH = Math.ceil(cssFontSize * 1.6)
+            let vertPad = Math.ceil((lineH - cssFontSize) / 2) + 4
 
             const textDomElem = twoText._renderer.elem as SVGGraphicsElement
             const screenRect = svgTextScreenRect(textDomElem, cssFontSize)
+            let textWidth = screenRect.width
+            const ctm = (
+                groupDomElem as unknown as SVGGraphicsElement
+            ).getScreenCTM?.()
+            const origin = ctm
+                ? { x: ctm.e, y: ctm.f }
+                : {
+                      x: screenRect.left,
+                      y: screenRect.top + screenRect.height / 2,
+                  }
 
             groupDomElem.style.display = 'none'
 
@@ -395,8 +407,12 @@ function Text(props: ElementProps): ReactElement {
             input.style.boxSizing = 'border-box'
             input.className = 'temp-input-area'
 
-            const centerY = screenRect.top + screenRect.height / 2
-            const leftAnchor = screenRect.left - 8
+            const anchorAtOpen = {
+                x: screenRect.left - 8,
+                y: screenRect.top + screenRect.height / 2,
+            }
+            let leftAnchor = anchorAtOpen.x
+            let centerY = anchorAtOpen.y
 
             document.getElementById('main-two-root')?.append(input)
 
@@ -422,7 +438,7 @@ function Text(props: ElementProps): ReactElement {
 
                 const contentWidth = Math.max(
                     measuredW + 40,
-                    screenRect.width + 40,
+                    textWidth + 40,
                     80
                 )
                 const contentHeight = Math.max(
@@ -440,6 +456,25 @@ function Text(props: ElementProps): ReactElement {
             autoSizeAndCenter()
 
             input.addEventListener('input', autoSizeAndCenter)
+
+            const stopFollowing = followEditorAnchor({
+                two,
+                origin,
+                getEffScale: effectiveScale,
+                onMove: (map, ratio) => {
+                    ;({ x: leftAnchor, y: centerY } = map(anchorAtOpen))
+                    cssFontSize = baseFontSize * ratio
+                    lineH = Math.ceil(cssFontSize * 1.6)
+                    vertPad = Math.ceil((lineH - cssFontSize) / 2) + 4
+                    textWidth = screenRect.width * ratio
+                    input.style.padding = `${vertPad}px 8px`
+                    input.style.fontSize = `${cssFontSize}px`
+                    input.style.lineHeight = `${lineH}px`
+                    measureSpan.style.fontSize = `${cssFontSize}px`
+                    measureSpan.style.lineHeight = `${lineH}px`
+                    autoSizeAndCenter()
+                },
+            })
 
             input.onfocus = function (): void {
                 const bRect = blockRect()
@@ -489,6 +524,7 @@ function Text(props: ElementProps): ReactElement {
             })
 
             input.addEventListener('blur', () => {
+                stopFollowing()
                 input.removeEventListener('input', autoSizeAndCenter)
                 window.removeEventListener(
                     TEXT_EDIT_COMMIT_EVENT,

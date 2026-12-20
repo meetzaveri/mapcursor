@@ -2,6 +2,7 @@ import React, { Fragment, useEffect, useMemo, useState } from 'react'
 
 import { useBaseContext } from '../../views/Base/baseContext'
 import { useMediaQueryUtils } from '../../constants/exportHooks'
+import { isStrokeScaled } from '../../utils/counterScale'
 import ColorPicker from '../utils/colorPicker'
 import OpacitySlider from '../utils/opacitySlider'
 import { visibleSections } from './visibleSections'
@@ -222,7 +223,11 @@ function readEffectiveValues({
     return {
         fill: shapeData?.fill ?? defaults.defaultFill,
         stroke: shapeData?.stroke ?? defaults.defaultStrokeColor,
-        linewidth: shapeData?.linewidth ?? defaults.defaultLinewidth,
+        linewidth:
+            isStrokeScaled(elementData) &&
+            typeof elementData?.linewidth === 'number'
+                ? elementData.linewidth
+                : (shapeData?.linewidth ?? defaults.defaultLinewidth),
         strokeType: elementData?.strokeType ?? 'solid',
         fillType: elementData?.fillType ?? 'solid',
         opacity: readOpacity(elementData),

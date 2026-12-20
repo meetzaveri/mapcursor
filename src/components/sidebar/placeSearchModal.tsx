@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import Modal from '../common/modal'
 import { usePlaceSearch } from '../../hooks/usePlaceSearch'
 import type { PlaceResult } from '../../utils/placeSearch'
+import PlaceResultRow from './placeResultRow'
 
 interface PlaceSearchModalProps {
     open: boolean
@@ -19,12 +20,7 @@ const PlaceSearchModal = ({
     const inputRef = useRef<HTMLInputElement | null>(null)
 
     useEffect(() => {
-        if (!open) {
-            reset()
-            return
-        }
-        const timer = setTimeout(() => inputRef.current?.focus(), 120)
-        return (): void => clearTimeout(timer)
+        if (!open) reset()
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open])
 
@@ -34,7 +30,7 @@ const PlaceSearchModal = ({
     }
 
     return (
-        <Modal open={open} onClose={onClose}>
+        <Modal open={open} onClose={onClose} initialFocusRef={inputRef}>
             <div className="w-[min(420px,calc(100vw-72px))] flex flex-col">
                 <div className="flex items-center justify-between mb-3">
                     <h2 className="text-base font-semibold text-ink m-0">
@@ -84,16 +80,13 @@ const PlaceSearchModal = ({
                         )}
                     {!searching &&
                         results.map((place) => (
-                            <button
+                            <PlaceResultRow
                                 key={place.id}
-                                type="button"
-                                onClick={(): void => handlePick(place)}
-                                className="w-full text-left px-3 py-3 text-sm text-ink
-                                    border-b border-border-panel last:border-b-0
-                                    hover:bg-sidebar active:bg-sidebar cursor-pointer block"
-                            >
-                                {place.label}
-                            </button>
+                                place={place}
+                                onPick={handlePick}
+                                className="px-3 py-3 text-sm border-b border-border-panel
+                                    last:border-b-0 active:bg-sidebar"
+                            />
                         ))}
                 </div>
             </div>

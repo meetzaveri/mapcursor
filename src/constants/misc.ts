@@ -191,3 +191,5 @@ export const PENCIL_DISTANCE_THROTTLE = 3
 export const DEFAULT_TEXT_SIZE = 36
 
 export const LEGEND_PANEL_MOVED_EVENT = 'legendPanelMoved'
+
+export const CAMERA_CHANGED_EVENT = 'cameraChanged'

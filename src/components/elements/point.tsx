@@ -27,6 +27,7 @@ import {
     TEXT_EDIT_END_EVENT,
     TEXT_EDIT_START_EVENT,
 } from '../../constants/misc'
+import { followEditorAnchor } from '../../utils/editorAnchor'
 
 const SELECTOR_PAD = 5
 
@@ -148,8 +149,9 @@ function Point(props: ElementProps): ReactElement {
             const effScale = sceneScale * groupScale
             const record = group.elementData ?? props
             const fontFamily = pointFontFamilyOf(record)
-            const cssFontSize = pointFontSizeOf(record) * effScale
-            const lineH = Math.ceil(cssFontSize * 1.4)
+            const baseFontSize = pointFontSizeOf(record) * effScale
+            let cssFontSize = baseFontSize
+            let lineH = Math.ceil(cssFontSize * 1.4)
 
             const renderedOpacity = labelNode.opacity ?? 1
             labelNode.opacity = 0
@@ -176,8 +178,16 @@ function Point(props: ElementProps): ReactElement {
             input.style.fontFamily = fontFamily
             input.style.lineHeight = `${lineH}px`
             input.style.height = `${lineH}px`
-            input.style.left = `${circleRect.right + POINT_LABEL_GAP * effScale}px`
-            input.style.top = `${circleRect.top + 2 + circleRect.height / 2 - lineH / 2}px`
+            const origin = {
+                x: circleRect.left + circleRect.width / 2,
+                y: circleRect.top + circleRect.height / 2,
+            }
+            const placement = {
+                x: circleRect.right + POINT_LABEL_GAP * effScale,
+                y: circleRect.top + 2 + circleRect.height / 2 - lineH / 2,
+            }
+            input.style.left = `${placement.x}px`
+            input.style.top = `${placement.y}px`
 
             document.getElementById('main-two-root')?.append(input)
 
@@ -199,6 +209,26 @@ function Point(props: ElementProps): ReactElement {
             autoSize()
             input.addEventListener('input', autoSize)
 
+            const stopFollowing = followEditorAnchor({
+                two,
+                origin,
+                getEffScale: () =>
+                    (two?.scene?.scale || 1) *
+                    (typeof group.scale === 'number' ? group.scale : 1),
+                onMove: (map, ratio) => {
+                    const { x, y } = map(placement)
+                    cssFontSize = baseFontSize * ratio
+                    lineH = Math.ceil(cssFontSize * 1.4)
+                    input.style.left = `${x}px`
+                    input.style.top = `${y}px`
+                    input.style.fontSize = `${cssFontSize}px`
+                    input.style.lineHeight = `${lineH}px`
+                    input.style.height = `${lineH}px`
+                    measure.style.fontSize = `${cssFontSize}px`
+                    autoSize()
+                },
+            })
+
             const valueAtOpen = labelRef.current
 
             const onEditRequest = (e: Event): void => {
@@ -218,6 +248,7 @@ function Point(props: ElementProps): ReactElement {
             )
 
             const commit = (): void => {
+                stopFollowing()
                 input.removeEventListener('input', autoSize)
                 window.removeEventListener(
                     TEXT_EDIT_COMMIT_EVENT,

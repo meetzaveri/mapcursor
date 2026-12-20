@@ -56,6 +56,7 @@ import ChromeReveal from '../../components/common/chromeReveal'
 import ToolbarIntro from '../../components/onboarding/toolbarIntro'
 import { CHROME_ENTER_FROM_BOTTOM } from '../../components/common/chromeEnter'
 import Sidebar from '../../components/sidebar/primary'
+import MapcursorLoader from '../../components/common/mapcursorLoader'
 import ElementPropertiesToolbar from '../../components/sidebar/elementProperties'
 import controlsIcon from '../../assets/controls.svg'
 import OkIcon from '../../assets/ok.svg?react'
@@ -155,8 +156,15 @@ import {
     TEXT_EDIT_START_EVENT,
     LOCAL_BASE_ID_KEY,
     SHAPE_DEFAULT_STROKE,
+    SELECT_COMPONENT_EVENT,
+    CAMERA_CHANGED_EVENT,
 } from '../../constants/misc'
 import { useMapBackdrop } from '../../hooks/useMapBackdrop'
+import { usePlaceMarker } from '../../hooks/usePlaceMarker'
+import { createCameraFeed } from '../../utils/cameraFeed'
+import { buildPointRecord } from '../../utils/pointRecord'
+import PlaceMarker from '../../components/placeMarker/placeMarker'
+import type { PlaceMarkerInfo } from '../../types/placeMarker'
 import { useDrawingModes } from '../../hooks/useDrawingModes'
 import { useElementDefaults } from '../../hooks/useElementDefaults'
 import { useMobileToolbarPanels } from '../../hooks/useMobileToolbarPanels'
@@ -416,12 +424,23 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         return { anchor, lngLat: landing.lngLat, zoom: landing.zoom }
     })
 
+    const [cameraFeed] = useState(createCameraFeed)
+
     const handleCameraChange = useCallback(
         (camera: CameraChangeEvent): void => {
             handleBackdropCameraChange(camera)
+            cameraFeed.publish(camera)
+            window.dispatchEvent(new Event(CAMERA_CHANGED_EVENT))
         },
-        [handleBackdropCameraChange]
+        [handleBackdropCameraChange, cameraFeed]
     )
+
+    const readMapAnchor = useCallback(
+        (): MapAnchor | null => readBackdropConfig().mapAnchor ?? null,
+        [readBackdropConfig]
+    )
+    const placeMarker = usePlaceMarker(readMapAnchor)
+    const { show: showPlaceMarker, dismiss: dismissPlaceMarker } = placeMarker
 
     const { showMobileToolbarPanel, setShowMobileToolbarPanel } =
         useMobileToolbarPanels({ isMobile, selectedComponent })
@@ -1032,30 +1051,57 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     }, [])
 
     const goToPlace = useCallback(
-        (place: MapAnchor): void => {
+        (place: MapAnchor, marker?: PlaceMarkerInfo): void => {
             const anchor = readBackdropConfig().mapAnchor
-            const store = stateRefForComponentStore.current ?? {}
-            const mapHasContent = Object.values(store).some(
-                (record) => record?.componentType !== GROUP_COMPONENT
-            )
-
-            if (!anchor || !mapHasContent) {
+            const zui = zuiInBaseRef.current
+            const mapHasContent = (): boolean =>
+                Object.values(stateRefForComponentStore.current ?? {}).some(
+                    (record) => record?.componentType !== GROUP_COMPONENT
+                )
+            const reanchor = (): void => {
                 setMapAnchor(place)
                 zuiInBaseRef.current?.centerOnSurface?.(0, 0, 1)
-                enterPanMode()
+            }
+            const land = (): void => {
+                if (marker) showPlaceMarker(place.lngLat, marker)
+            }
+
+            dismissPlaceMarker()
+            enterPanMode()
+            if (!anchor || !zui?.flyToSurface) {
+                reanchor()
+                land()
                 return
             }
 
             const { x, y } = lngLatToSurface(place.lngLat, anchor)
-            zuiInBaseRef.current?.centerOnSurface?.(
+            zui.flyToSurface(
                 x,
                 y,
-                scaleForMapZoom(place.zoom, anchor)
+                scaleForMapZoom(place.zoom, anchor),
+                (completed: boolean) => {
+                    if (completed && !mapHasContent()) reanchor()
+                    land()
+                }
             )
-            enterPanMode()
         },
-        [readBackdropConfig, setMapAnchor, enterPanMode]
+        [
+            readBackdropConfig,
+            setMapAnchor,
+            enterPanMode,
+            showPlaceMarker,
+            dismissPlaceMarker,
+        ]
     )
+
+    useEffect(() => {
+        if (
+            currentElement &&
+            currentElement !== 'pan' &&
+            currentElement !== 'pointer'
+        )
+            dismissPlaceMarker()
+    }, [currentElement, dismissPlaceMarker])
 
     const [showMapStartModal, setShowMapStartModal] = useState(false)
     const askedMapStartRef = useRef(false)
@@ -1299,6 +1345,40 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 })
             )
         })
+    }
+
+    const createPointAtSurface = (x: number, y: number, label: string) => {
+        const id = generateUUID()
+        addToLocalComponentStore(
+            id,
+            'point',
+            buildPointRecord({
+                id,
+                baseId,
+                x,
+                y,
+                label,
+                textSize: defaultTextSize,
+                textFontFamily: defaultTextFontFamily,
+            })
+        )
+        const two = twoJSInstanceRef.current
+        if (!two) return
+        pollUntilElement(two, id, () => {
+            window.dispatchEvent(
+                new CustomEvent(SELECT_COMPONENT_EVENT, { detail: { id } })
+            )
+        })
+    }
+
+    const addPlaceAsPoint = (): void => {
+        const target = placeMarker.take()
+        if (!target) return
+        togglePanMode(false)
+        togglePointer(true)
+        setCurrentElement('pointer')
+        createPointAtSurface(target.x, target.y, target.name)
+        trackEvent('place_added_as_point')
     }
 
     const updateComponentBulkPropertiesInLocalStore = (
@@ -2282,6 +2362,15 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 value={contextValueForSidebar as unknown as BaseContextValue}
             >
                 <div>
+                    {!mapFirstPaint && (
+                        <MapcursorLoader
+                            caption={
+                                baseIdFromUrl
+                                    ? 'loading your map'
+                                    : 'setting up your map'
+                            }
+                        />
+                    )}
                     <Sidebar chromeShown={mapFirstPaint} />
                     <ToolbarIntro
                         ready={mapFirstPaint && !showMapStartModal}
@@ -2387,6 +2476,15 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                         fitToContentRef={fitToContentRef}
                         initialMapLanding={initialMapLanding}
                     />
+                    {placeMarker.marker && (
+                        <PlaceMarker
+                            marker={placeMarker.marker}
+                            feed={cameraFeed}
+                            readAnchor={readMapAnchor}
+                            onAddPoint={addPlaceAsPoint}
+                            onDismiss={dismissPlaceMarker}
+                        />
+                    )}
                     {!isMobile && (
                         <ChromeReveal
                             shown={mapFirstPaint}

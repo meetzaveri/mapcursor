@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
-import routes, { useCasePath } from '../../routes'
-import PageNav from './pageNav'
+import { useCasePath } from '../../routes'
+import PageNav from '../../components/common/pageNav'
 import { USE_CASES } from './useCases'
 import { useDocumentMeta } from './useDocumentMeta'
 
@@ -13,7 +13,7 @@ const UseCasesList = (): ReactElement => {
 
     return (
         <div className="min-h-screen bg-canvas text-left">
-            <PageNav backTo={routes.index} backLabel="Back to canvas" />
+            <PageNav />
 
             <main className="w-full max-w-2xl mx-auto px-4 tablet-landscape:px-6 py-8 tablet-landscape:py-12">
                 <div className="mb-6 tablet-landscape:mb-10">

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useMediaQueryUtils } from '../../constants/exportHooks'
+import { readMapPath } from '../../utils/mapReturnPath'
 
 const ChevronLeft = (): ReactElement => (
     <svg
@@ -21,14 +22,14 @@ const ChevronLeft = (): ReactElement => (
 )
 
 interface PageNavProps {
-    backTo: string
-    backLabel: string
+    backTo?: string
+    backLabel?: string
     mobileBackLabel?: string
 }
 
 const PageNav = ({
     backTo,
-    backLabel,
+    backLabel = 'Back to map',
     mobileBackLabel = 'Back',
 }: PageNavProps): ReactElement => {
     const { isMobile } = useMediaQueryUtils()
@@ -40,7 +41,7 @@ const PageNav = ({
                     Mapcursor
                 </span>
                 <Link
-                    to={backTo}
+                    to={backTo ?? readMapPath()}
                     className="flex items-center gap-1 text-sm text-ink-mid no-underline font-medium
                         px-2 py-1 rounded-md hover:bg-sidebar transition-all ease-in duration-150"
                 >

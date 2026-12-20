@@ -2,6 +2,7 @@ import type { MutableRefObject } from 'react'
 import type Two from 'two.js'
 import type { EraserSize } from '../constants/misc'
 import type { MapBackdropConfig, MapAnchor } from '../baseTypes/types'
+import type { PlaceMarkerInfo } from './placeMarker'
 import type { ServerBaseConfig } from '../baseTypes/serverConfig'
 import type { LegendPreset } from './legend'
 import type { LegendPresetInput } from '../hooks/useLegendPresets'
@@ -182,7 +183,7 @@ export interface BaseContextValue {
     undoLastAction: () => void
     redoLastAction: () => void
 
-    goToPlace: (place: MapAnchor) => void
+    goToPlace: (place: MapAnchor, marker?: PlaceMarkerInfo) => void
     zoomStep: number
     backdropReady: boolean
     readBackdropConfig: () => MapBackdropConfig

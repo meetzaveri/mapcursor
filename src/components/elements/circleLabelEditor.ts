@@ -7,6 +7,7 @@ import {
 import { isPanMode } from '../../utils/drawModeUtils'
 import { lineHeightFor } from '../../utils/textLayout'
 import { setProperties } from '../../utils/geometry'
+import { followEditorAnchor } from '../../utils/editorAnchor'
 import {
     buildCircleLabel,
     circleLabelColorOf,
@@ -64,11 +65,14 @@ export function openCircleLabelEditor({
     const fontColor = circleLabelColorOf(record)
     const valueAtOpen = circleLabelOf(record)
 
-    const cssFontSize = fontSize * effScale
-    const cssLineH = lineHeightFor(fontSize) * effScale
-    const cssWidth =
+    const baseFontSize = fontSize * effScale
+    const baseLineH = lineHeightFor(fontSize) * effScale
+    const baseWidth =
         circleWrapWidth(record.width ?? ellipse?.width ?? 100, fontSize) *
         effScale
+    let cssFontSize = baseFontSize
+    let cssLineH = baseLineH
+    let cssWidth = baseWidth
 
     const labelGroup = getCircleLabelGroup(group)
     const renderedOpacity = labelGroup?.opacity ?? 1
@@ -98,13 +102,18 @@ export function openCircleLabelEditor({
     input.style.whiteSpace = 'pre-wrap'
     input.style.overflowWrap = 'anywhere'
 
-    const centreX = ellipseRect.left + ellipseRect.width / 2
-    const centreY = ellipseRect.top + ellipseRect.height / 2
+    const centre = {
+        x: ellipseRect.left + ellipseRect.width / 2,
+        y: ellipseRect.top + ellipseRect.height / 2,
+    }
+    let centreX = centre.x
+    let centreY = centre.y
 
     const autoSize = (): void => {
+        input.style.height = `${cssLineH}px`
         const lineCount = Math.max(
             1,
-            Math.ceil(input.scrollHeight / cssLineH) || 1
+            Math.ceil(input.scrollHeight / cssLineH - 0.1) || 1
         )
         const h = lineCount * cssLineH
         input.style.height = `${h}px`
@@ -115,6 +124,22 @@ export function openCircleLabelEditor({
     document.getElementById('main-two-root')?.append(input)
     autoSize()
     input.addEventListener('input', autoSize)
+
+    const stopFollowing = followEditorAnchor({
+        two,
+        origin: centre,
+        getEffScale: () => (two?.scene?.scale || 1) * (getLabelScale() || 1),
+        onMove: (map, ratio) => {
+            ;({ x: centreX, y: centreY } = map(centre))
+            cssFontSize = baseFontSize * ratio
+            cssLineH = baseLineH * ratio
+            cssWidth = baseWidth * ratio
+            input.style.fontSize = `${cssFontSize}px`
+            input.style.lineHeight = `${cssLineH}px`
+            input.style.width = `${cssWidth}px`
+            autoSize()
+        },
+    })
 
     const onEditRequest = (e: Event): void => {
         const detail = (e as CustomEvent<{ id?: string }>).detail
@@ -131,6 +156,7 @@ export function openCircleLabelEditor({
     )
 
     const commit = (): void => {
+        stopFollowing()
         input.removeEventListener('input', autoSize)
         window.removeEventListener(TEXT_EDIT_COMMIT_EVENT, onEditRequest)
         window.removeEventListener(TEXT_EDIT_CANCEL_EVENT, onEditRequest)

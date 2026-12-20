@@ -1,5 +1,5 @@
 import React from 'react'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
 import styled from 'styled-components'
 
 import Portal from './portal'
@@ -74,13 +74,41 @@ export interface ModalProps {
     open: boolean
     onClose: () => void
     locked?: boolean
+    initialFocusRef?: RefObject<HTMLElement | null>
     children?: ReactNode
 }
+
+const FOCUS_FALLBACK_MS = 700
 
 export default function Modal(props: ModalProps): ReactElement {
     const [active, setActive] = React.useState(false)
     const { open, onClose, locked } = props
     const backdrop = React.useRef<HTMLDivElement>(null)
+    const content = React.useRef<HTMLDivElement>(null)
+    const { initialFocusRef } = props
+    const isShown = active && open
+
+    // Focusing mid slide-in lets a mobile keyboard scroll the input into view
+    // at its pre-animation position; the slide then lifts the modal off-screen.
+    React.useEffect(() => {
+        const el = content.current
+        if (!isShown || !initialFocusRef || !el) return
+        let done = false
+        const focus = (): void => {
+            if (done) return
+            done = true
+            initialFocusRef.current?.focus()
+        }
+        const onEnd = (e: TransitionEvent): void => {
+            if (e.target === el && e.propertyName === 'transform') focus()
+        }
+        el.addEventListener('transitionend', onEnd)
+        const fallback = window.setTimeout(focus, FOCUS_FALLBACK_MS)
+        return (): void => {
+            el.removeEventListener('transitionend', onEnd)
+            window.clearTimeout(fallback)
+        }
+    }, [isShown, initialFocusRef])
 
     React.useEffect(() => {
         const { current } = backdrop
@@ -133,7 +161,7 @@ export default function Modal(props: ModalProps): ReactElement {
                         ref={backdrop}
                         className={active && open ? 'active' : ''}
                     >
-                        <Content className="modal-content">
+                        <Content ref={content} className="modal-content">
                             {props.children}
                         </Content>
                     </Backdrop>
