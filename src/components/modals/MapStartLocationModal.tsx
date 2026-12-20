@@ -265,10 +265,17 @@ export default function MapStartLocationModal({
                                             onClick={(): void =>
                                                 onPick(place.anchor)
                                             }
-                                            className="w-full text-left px-3 py-2 text-xs text-ink
-                                                hover:bg-sidebar cursor-pointer block"
+                                            className="w-full flex items-center gap-2 text-left px-3 py-2 text-xs text-ink
+                                                hover:bg-sidebar cursor-pointer"
                                         >
-                                            {place.label}
+                                            <span className="flex-1 min-w-0">
+                                                {place.label}
+                                            </span>
+                                            {place.kind && (
+                                                <span className="shrink-0 text-ink-muted">
+                                                    {place.kind}
+                                                </span>
+                                            )}
                                         </button>
                                     ))}
                             </div>

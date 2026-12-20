@@ -72,6 +72,8 @@ export const PENDING_SHAPE_TYPE_KEY = 'pendingShapeType'
 export const PENDING_SHAPE_PROPS_KEY = 'pendingShapeProps'
 export const LAST_ADDED_ELEMENT_ID_KEY = 'lastAddedElementId'
 export const PENCIL_MODE_KEY = 'pencilMode'
+export const ROUTE_PENCIL_MODE_KEY = 'mapcursor_route_pencil_mode'
+export const ROUTE_PENCIL_STROKE_EVENT = 'routePencilStroke'
 export const PAN_MODE_KEY = 'panMode'
 
 export const DRAW_MODE_KEY = 'drawMode'
@@ -181,6 +183,7 @@ export const VIEWPORT_CULLING_ENABLED_KEY = 'mapcursor_viewport_culling_enabled'
 export const ROUTE_SNAP_ENABLED_KEY = 'mapcursor_route_snap_enabled'
 
 export const ROUTE_SNAP_MIN_MOVE_PX = 3
+export const ROUTE_GESTURE_MIN_DRAG_PX = 12
 
 export const HOVER_THRESHOLD = 15
 export const HOVER_COLOR = 'rgba(105, 101, 219, 0.7)'

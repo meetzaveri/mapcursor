@@ -81,3 +81,28 @@ export function makeLngLatToSurface(
         }
     }
 }
+
+export interface BoundsView {
+    lngLat: [number, number]
+    zoom: number
+}
+
+export function viewForBounds(
+    bounds: { west: number; south: number; east: number; north: number },
+    viewport: { width: number; height: number; padding: number },
+    maxZoom: number
+): BoundsView {
+    const sw = project([bounds.west, bounds.south], 0)
+    const ne = project([bounds.east, bounds.north], 0)
+    const span = Math.min(
+        (viewport.width - viewport.padding * 2) / Math.abs(ne.x - sw.x),
+        (viewport.height - viewport.padding * 2) / Math.abs(sw.y - ne.y)
+    )
+    const zoom = Number.isFinite(span) && span > 0 ? Math.log2(span) : maxZoom
+    const origin = project([0, 0], 0)
+    const lngLat = surfaceToLngLat(
+        { x: (sw.x + ne.x) / 2 - origin.x, y: (sw.y + ne.y) / 2 - origin.y },
+        { lngLat: [0, 0], zoom: 0 }
+    )
+    return { lngLat, zoom: Math.min(zoom, maxZoom) }
+}

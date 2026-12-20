@@ -27,9 +27,30 @@ const HamburgerIcon = (): ReactElement => (
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
     >
-        <rect x="2" y="3.5" width="12" height="1.5" rx="0.75" fill="currentColor" />
-        <rect x="2" y="7.25" width="12" height="1.5" rx="0.75" fill="currentColor" />
-        <rect x="2" y="11" width="12" height="1.5" rx="0.75" fill="currentColor" />
+        <rect
+            x="2"
+            y="3.5"
+            width="12"
+            height="1.5"
+            rx="0.75"
+            fill="currentColor"
+        />
+        <rect
+            x="2"
+            y="7.25"
+            width="12"
+            height="1.5"
+            rx="0.75"
+            fill="currentColor"
+        />
+        <rect
+            x="2"
+            y="11"
+            width="12"
+            height="1.5"
+            rx="0.75"
+            fill="currentColor"
+        />
     </svg>
 )
 
@@ -604,7 +625,7 @@ const MenuDrawer = (): ReactElement => {
                 onPick={(place): void =>
                     goToPlace?.(place.anchor, {
                         name: place.name,
-                        countryCode: place.countryCode,
+                        area: place.area,
                     })
                 }
             />

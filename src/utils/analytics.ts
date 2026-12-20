@@ -10,6 +10,7 @@ export type AnalyticsEvent =
     | 'share_succeeded'
     | 'share_failed'
     | 'place_added_as_point'
+    | 'place_added_as_area'
 
 export type AnalyticsPayload = Record<string, string | number | boolean>
 

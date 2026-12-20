@@ -23,6 +23,11 @@ const PlaceResultRow = ({
                 hover:bg-sidebar cursor-pointer ${className}`}
         >
             <span className="flex-1 min-w-0 truncate">{place.label}</span>
+            {place.kind && (
+                <span className="shrink-0 text-xs text-ink-muted">
+                    {place.kind}
+                </span>
+            )}
             {flag && (
                 <span
                     className="shrink-0 leading-none"

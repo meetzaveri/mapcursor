@@ -14,6 +14,7 @@ import { useBaseContext } from './views/Base/baseContext'
 import { useMediaQueryUtils } from './constants/exportHooks'
 import { BASE_ROOT_ID } from './hooks/useMapBackdrop'
 import { readViewport, writeViewport } from './utils/viewportStorage'
+import type { RoutePencilStrokeDetail } from './types/routePencil'
 import type { StoredViewport } from './utils/viewportStorage'
 import { isUrlBasePath } from './utils/baseRoutes'
 import type { MapAnchor } from './baseTypes/types'
@@ -32,6 +33,8 @@ import {
     PENDING_SHAPE_PROPS_KEY,
     LAST_ADDED_ELEMENT_ID_KEY,
     PENCIL_MODE_KEY,
+    ROUTE_PENCIL_MODE_KEY,
+    ROUTE_PENCIL_STROKE_EVENT,
     PENCIL_DEFAULT_COLOR,
     SHAPE_DEFAULT_STROKE,
     HOVER_THRESHOLD,
@@ -53,6 +56,7 @@ import {
     PREVIEW_SEGMENT_OPACITY,
     PREVIEW_RUBBER_OPACITY,
     ROUTE_SNAP_MIN_MOVE_PX,
+    ROUTE_GESTURE_MIN_DRAG_PX,
     DEFAULT_TEXT_FONT_FAMILY,
     ERASER_SIZE_KEY,
     ERASER_SIZE_RADIUS,
@@ -71,10 +75,7 @@ import SelectionController, {
     SELECTION_PADDING,
 } from './canvas/selectionController'
 import { updateX1Y1Vertices, updateX2Y2Vertices } from './utils/updateVertices'
-import {
-    armedPresetPatch,
-    readArmedPreset,
-} from './utils/armedLegendPreset'
+import { armedPresetPatch, readArmedPreset } from './utils/armedLegendPreset'
 import { applyPresetToElement } from './utils/applyLegendPreset'
 import { isLegendPresetType } from './types/legend'
 import type { LegendPresetType } from './types/legend'
@@ -277,7 +278,8 @@ function addZUI(
     >,
     onCameraChangeRef: MutableRefObject<
         ((event: CameraChangeEvent) => void) | undefined
-    >
+    >,
+    isMobileViewRef: MutableRefObject<boolean>
 ): ZuiHandle {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let shape: any = null
@@ -434,6 +436,7 @@ function addZUI(
     let pendingGroupSelectorOrigin: any = null
 
     let geoDrawType: 'area' | 'route' | null = null
+    let routeGestureStart: { x: number; y: number } | null = null
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let geoDrawProps: any = null
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -733,7 +736,7 @@ function addZUI(
         }
     }
 
-    const resetGeoDrawState = () => {
+    const clearGeoDrawSession = () => {
         geoDrawType = null
         geoDrawProps = null
         geoArmedStyle = null
@@ -742,10 +745,41 @@ function addZUI(
         routeSnapPending = null
         lastRouteProbe = null
         lastGeoRunLength = 0
+        routeGestureStart = null
+        domElement.removeEventListener('mousemove', mousemove, false)
+    }
+
+    const resetGeoDrawState = () => {
+        clearGeoDrawSession()
         localStorage.removeItem(DRAW_MODE_KEY)
         localStorage.removeItem(DRAW_TYPE_KEY)
         localStorage.removeItem(DRAW_PROPS_KEY)
-        domElement.removeEventListener('mousemove', mousemove, false)
+    }
+
+    const isRouteGestureMode = (): boolean =>
+        isMobileViewRef.current && geoDrawType === 'route'
+
+    const endRouteGesture = (e: MouseEvent) => {
+        const start = routeGestureStart
+        routeGestureStart = null
+        if (!start || !geoDrawType) return
+        const dragged =
+            Math.hypot(e.clientX - start.x, e.clientY - start.y) >=
+            ROUTE_GESTURE_MIN_DRAG_PX
+        if (!dragged) {
+            clearGeoPreviewArtifacts()
+            clearGeoDrawSession()
+            return
+        }
+        commitGeoClick(toSurface(e), false)
+        finishGeoDraw({})
+    }
+
+    const beginRouteGesture = (e: MouseEvent) => {
+        routeGestureStart = { x: e.clientX, y: e.clientY }
+        domElement.addEventListener('mouseup', endRouteGesture, {
+            once: true,
+        })
     }
 
     const hideMultiClickHint = () => {
@@ -764,7 +798,9 @@ function addZUI(
     }: { dropLast?: boolean } = {}) => {
         if (!geoDrawType) return
         let verts = geoVertices.slice()
-        const dropCount = dropLast ? Math.min(lastGeoRunLength, verts.length) : 0
+        const dropCount = dropLast
+            ? Math.min(lastGeoRunLength, verts.length)
+            : 0
         if (dropCount > 0) verts = verts.slice(0, -dropCount)
 
         if (verts.length < MIN_VERTICES[geoDrawType]) {
@@ -1732,8 +1768,11 @@ function addZUI(
                     domElement.addEventListener('mousemove', mousemove, false)
                 }
                 if (geoDrawType) {
+                    const gesture =
+                        isRouteGestureMode() && geoVertices.length === 0
                     commitGeoClick(surfaceCoords, e.altKey)
                     setRootCursor('crosshair')
+                    if (gesture) beginRouteGesture(e)
                 }
                 break
             }
@@ -2250,7 +2289,6 @@ function addZUI(
                 break
             }
             default:
-
                 if (pendingGroupSelectorOrigin && !shape?.elementData) {
                     const area = two.makePath(0, 0, 10, 0, 10, 10, 0, 10)
                     area.fill = getGroupFill()
@@ -2383,8 +2421,7 @@ function addZUI(
                                     )
                                 }
                             }
-                        }
-                        else {
+                        } else {
                             // eslint-disable-next-line @typescript-eslint/no-explicit-any
                             const node = (shape as any)._renderer?.elem as
                                 SVGGraphicsElement | undefined
@@ -2707,6 +2744,21 @@ function addZUI(
 
                 const committedPoints = pencilRawPoints
 
+                if (localStorage.getItem(ROUTE_PENCIL_MODE_KEY) === 'true') {
+                    const detail: RoutePencilStrokeDetail = {
+                        points: committedPoints.map(({ x, y }) => ({ x, y })),
+                        scale: zui.scale || two.scene.scale || 1,
+                        preview: capturedPencilGroup,
+                    }
+                    window.dispatchEvent(
+                        new CustomEvent(ROUTE_PENCIL_STROKE_EVENT, { detail })
+                    )
+                    pencilRawPoints = []
+                    lastPencilPoint = null
+                    lastPencilLinewidth = null
+                    break
+                }
+
                 let pencilId = generateUUID()
                 let pencilComponentData = {
                     id: pencilId,
@@ -2931,7 +2983,11 @@ function addZUI(
                                 updateComponentBulkPropertiesInLocalStore(
                                     ed.id,
                                     {
-                                        ...(moveGeometryTo(ed, nextX, nextY) ?? {
+                                        ...(moveGeometryTo(
+                                            ed,
+                                            nextX,
+                                            nextY
+                                        ) ?? {
                                             x: nextX,
                                             y: nextY,
                                         }),
@@ -3616,6 +3672,11 @@ const Canvas: React.FC<CanvasProps> = (props) => {
     >(null)
     const prevElementsRef = useRef<string[]>([])
     const componentsToRenderRef = useRef<React.ComponentType[]>([])
+    const isMobileViewRef = useRef<boolean>(isMobile)
+    useEffect(() => {
+        isMobileViewRef.current = isMobile
+    }, [isMobile])
+
     const createTextAtSurfaceRef = useRef<
         ((x: number, y: number) => void) | null
     >(null)
@@ -3676,7 +3737,8 @@ const Canvas: React.FC<CanvasProps> = (props) => {
             deleteComponentFromLocalStore,
             isPencilModeRef,
             createTextAtSurfaceRef,
-            onCameraChangeRef
+            onCameraChangeRef,
+            isMobileViewRef
         )
 
         const renderOrigin = installRenderOrigin(two)
@@ -3961,8 +4023,7 @@ const Canvas: React.FC<CanvasProps> = (props) => {
                         if (sig !== '') {
                             try {
                                 twoJSInstance.update()
-                            } catch (_) {
-                            }
+                            } catch (_) {}
                             if (!zuiInstance.hasVisibleContent?.()) {
                                 zuiInstance.fitToContent?.()
                             }
@@ -4086,9 +4147,7 @@ const Canvas: React.FC<CanvasProps> = (props) => {
                     })
                     let obj = {
                         ...item,
-                        ...(remapped
-                            ? { metadata: remapped.metadata }
-                            : {}),
+                        ...(remapped ? { metadata: remapped.metadata } : {}),
                         id: item.id,
                         componentType: item.componentType,
                         x: relativeX,

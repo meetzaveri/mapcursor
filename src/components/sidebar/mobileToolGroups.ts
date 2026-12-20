@@ -3,7 +3,7 @@ import type { PrimaryElement } from '../../utils/constants'
 export const DRAW_GROUP = {
     elementName: 'draw',
     elementDisplayName: 'Draw',
-    children: ['pencil', 'rubber'] as const,
+    children: ['pencil', 'routePencil', 'rubber'] as const,
 }
 
 export type DrawTool = (typeof DRAW_GROUP.children)[number]

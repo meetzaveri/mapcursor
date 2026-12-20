@@ -57,7 +57,7 @@ const PlaceSearch = (): ReactElement | null => {
     const handlePick = (place: PlaceResult): void => {
         goToPlace(place.anchor, {
             name: place.name,
-            countryCode: place.countryCode,
+            area: place.area,
         })
         reset()
         inputRef.current?.blur()

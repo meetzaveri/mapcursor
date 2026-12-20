@@ -2,6 +2,7 @@ import type { FunctionComponent, SVGProps } from 'react'
 import CircleIcon from '../wireframeAssets/circle.svg?react'
 import TextIcon from '../wireframeAssets/text.svg?react'
 import PencilIcon from '../wireframeAssets/pencil.svg?react'
+import RoutePencilIcon from '../wireframeAssets/routePencil.svg?react'
 import PointerIcon from '../assets/favicon-indigo-bg.svg?react'
 import EraserIcon from '../wireframeAssets/eraser.svg?react'
 
@@ -202,6 +203,14 @@ export const staticPrimaryElementData: PrimarySection[] = [
                 elementName: 'pencil',
                 elementDisplayName: 'Pencil',
                 elementIcon: PencilIcon,
+                hasDrawer: false,
+                noAction: false,
+                drawerData: [],
+            },
+            {
+                elementName: 'routePencil',
+                elementDisplayName: 'Route pencil',
+                elementIcon: RoutePencilIcon,
                 hasDrawer: false,
                 noAction: false,
                 drawerData: [],

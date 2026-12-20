@@ -83,6 +83,7 @@ import {
     mapZoomForScale,
     scaleForMapZoom,
     surfaceToLngLat,
+    viewForBounds,
 } from '../../baseTypes/mercator'
 import {
     isAnchorKeyExpired,
@@ -142,6 +143,7 @@ import {
     PENDING_SHAPE_PROPS_KEY,
     LAST_ADDED_ELEMENT_ID_KEY,
     PENCIL_MODE_KEY,
+    ROUTE_PENCIL_MODE_KEY,
     BACKGROUND_BASE_STORAGE_KEY,
     VIEWPORT_KEY_PREFIX,
     MOBILE_VIEWPORT_KEY_PREFIX,
@@ -163,6 +165,9 @@ import { useMapBackdrop } from '../../hooks/useMapBackdrop'
 import { usePlaceMarker } from '../../hooks/usePlaceMarker'
 import { createCameraFeed } from '../../utils/cameraFeed'
 import { buildPointRecord } from '../../utils/pointRecord'
+import { buildPlaceAreaRecord } from '../../utils/placeAreaRecord'
+import { useRoutePencil } from '../../hooks/useRoutePencil'
+import RoutePencilSpinner from '../../components/routePencil/routePencilSpinner'
 import PlaceMarker from '../../components/placeMarker/placeMarker'
 import type { PlaceMarkerInfo } from '../../types/placeMarker'
 import { useDrawingModes } from '../../hooks/useDrawingModes'
@@ -195,6 +200,8 @@ import {
 import { BaseContext, useBaseContext } from './baseContext'
 
 export { BaseContext, useBaseContext }
+
+const AREA_FIT_PADDING_PX = 80
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function stripTypename(obj: any): any {
@@ -445,11 +452,16 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     const { showMobileToolbarPanel, setShowMobileToolbarPanel } =
         useMobileToolbarPanels({ isMobile, selectedComponent })
 
-    const [showMultiClickDrawControls, setShowMultiClickDrawControls] =
-        useState(false)
+    const [multiClickDrawType, setMultiClickDrawType] = useState<string | null>(
+        null
+    )
+    const showMultiClickDrawControls = multiClickDrawType !== null
     useEffect(() => {
-        const onStart = (): void => setShowMultiClickDrawControls(true)
-        const onEnd = (): void => setShowMultiClickDrawControls(false)
+        const onStart = (e: Event): void =>
+            setMultiClickDrawType(
+                (e as CustomEvent<{ type?: string }>).detail?.type ?? 'area'
+            )
+        const onEnd = (): void => setMultiClickDrawType(null)
         window.addEventListener('multiClickDrawStart', onStart)
         window.addEventListener('multiClickDrawEnd', onEnd)
         return (): void => {
@@ -1006,8 +1018,10 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         }
     }
 
-    const togglePencilMode = (value: boolean) => {
+    const togglePencilMode = (value: boolean, routed = false) => {
         setPencilMode(value)
+        if (value && routed) localStorage.setItem(ROUTE_PENCIL_MODE_KEY, 'true')
+        else localStorage.removeItem(ROUTE_PENCIL_MODE_KEY)
         if (value) {
             cancelPendingElement()
             window.dispatchEvent(new CustomEvent('clearSelector', {}))
@@ -1058,9 +1072,25 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 Object.values(stateRefForComponentStore.current ?? {}).some(
                     (record) => record?.componentType !== GROUP_COMPONENT
                 )
+            const view = marker?.area
+                ? viewForBounds(
+                      marker.area.bounds,
+                      {
+                          width: window.innerWidth,
+                          height: window.innerHeight,
+                          padding: AREA_FIT_PADDING_PX,
+                      },
+                      place.zoom
+                  )
+                : place
             const reanchor = (): void => {
-                setMapAnchor(place)
-                zuiInBaseRef.current?.centerOnSurface?.(0, 0, 1)
+                const next = { lngLat: view.lngLat, zoom: place.zoom }
+                setMapAnchor(next)
+                zuiInBaseRef.current?.centerOnSurface?.(
+                    0,
+                    0,
+                    scaleForMapZoom(view.zoom, next)
+                )
             }
             const land = (): void => {
                 if (marker) showPlaceMarker(place.lngLat, marker)
@@ -1074,11 +1104,11 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 return
             }
 
-            const { x, y } = lngLatToSurface(place.lngLat, anchor)
+            const { x, y } = lngLatToSurface(view.lngLat, anchor)
             zui.flyToSurface(
                 x,
                 y,
-                scaleForMapZoom(place.zoom, anchor),
+                scaleForMapZoom(view.zoom, anchor),
                 (completed: boolean) => {
                     if (completed && !mapHasContent()) reanchor()
                     land()
@@ -1296,17 +1326,14 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             linewidth: defaultLinewidth,
             strokeType: defaultStrokeType,
             children: {},
-            ...geometryFields(
-                pointGeometry(Math.trunc(x), Math.trunc(y)),
-                {
-                    ...(typeItem.metadata || {}),
-                    ...(fontSizePx !== undefined && { fontSize: fontSizePx }),
-                    ...(defaultTextFontFamily && {
-                        textFontFamily: defaultTextFontFamily,
-                    }),
-                    opacity: 1,
-                }
-            ),
+            ...geometryFields(pointGeometry(Math.trunc(x), Math.trunc(y)), {
+                ...(typeItem.metadata || {}),
+                ...(fontSizePx !== undefined && { fontSize: fontSizePx }),
+                ...(defaultTextFontFamily && {
+                    textFontFamily: defaultTextFontFamily,
+                }),
+                opacity: 1,
+            }),
             x2: 0,
             baseId: baseId,
             width: typeItem.width,
@@ -1362,6 +1389,10 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 textFontFamily: defaultTextFontFamily,
             })
         )
+        selectWhenMounted(id)
+    }
+
+    const selectWhenMounted = (id: string): void => {
         const two = twoJSInstanceRef.current
         if (!two) return
         pollUntilElement(two, id, () => {
@@ -1380,6 +1411,38 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         createPointAtSurface(target.x, target.y, target.name)
         trackEvent('place_added_as_point')
     }
+
+    const addPlaceAsArea = (): void => {
+        const target = placeMarker.take()
+        if (!target?.outline) return
+        togglePanMode(false)
+        togglePointer(true)
+        setCurrentElement('pointer')
+        const id = generateUUID()
+        addToLocalComponentStore(
+            id,
+            'area',
+            buildPlaceAreaRecord({ id, baseId, outline: target.outline })
+        )
+        selectWhenMounted(id)
+        trackEvent('place_added_as_area')
+    }
+
+    const routePencilStyle = useMemo(
+        () => ({
+            stroke: defaultStrokeColor,
+            linewidth: defaultLinewidth,
+            strokeType: defaultStrokeType,
+        }),
+        [defaultStrokeColor, defaultLinewidth, defaultStrokeType]
+    )
+    const pendingRouteStrokes = useRoutePencil({
+        twoRef: twoJSInstanceRef,
+        baseId,
+        style: routePencilStyle,
+        addToLocalComponentStore,
+        showCanvasNotice,
+    })
 
     const updateComponentBulkPropertiesInLocalStore = (
         id: string,
@@ -1718,8 +1781,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                     ty: scene.translation.y,
                 })
             }
-        } catch (_) {
-        }
+        } catch (_) {}
 
         const updatedStore: ComponentStore = {}
         Object.entries(stateRefForComponentStore.current).forEach(
@@ -1879,7 +1941,10 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             updatedProps
         )
         if (editingActive || !group || !shapePath || !kind) {
-            updateComponentBulkPropertiesInLocalStore(componentId, metadataPatch)
+            updateComponentBulkPropertiesInLocalStore(
+                componentId,
+                metadataPatch
+            )
             return
         }
 
@@ -2209,7 +2274,12 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             deletePreset(id)
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [deletePreset, snapshotForPreset, recordBatchToHistoryLog, twoJSInstance]
+        [
+            deletePreset,
+            snapshotForPreset,
+            recordBatchToHistoryLog,
+            twoJSInstance,
+        ]
     )
 
     const applyLegendPresetToSelection = useCallback(
@@ -2258,10 +2328,9 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     ) => {
         let finalObj = { ...obj }
         if (obj.textColor !== undefined) {
-            const patch = setProperties(
-                stateRefForComponentStore.current[id],
-                { textFill: obj.textColor }
-            )
+            const patch = setProperties(stateRefForComponentStore.current[id], {
+                textFill: obj.textColor,
+            })
             if (patch.metadata) {
                 finalObj.metadata = patch.metadata
                 if (sel?.group?.data?.elementData) {
@@ -2372,9 +2441,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                         />
                     )}
                     <Sidebar chromeShown={mapFirstPaint} />
-                    <ToolbarIntro
-                        ready={mapFirstPaint && !showMapStartModal}
-                    />
+                    <ToolbarIntro ready={mapFirstPaint && !showMapStartModal} />
                     {isMobile && showMultiClickDrawControls && (
                         <div
                             style={{
@@ -2385,17 +2452,19 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                             }}
                             className={`flex flex-col gap-2 ${CHROME_ENTER_FROM_BOTTOM}`}
                         >
-                            <button
-                                title="Finish drawing"
-                                onClick={() =>
-                                    window.dispatchEvent(
-                                        new CustomEvent('finishGeoDraw')
-                                    )
-                                }
-                                className="w-10 h-10 rounded-lg flex items-center justify-center bg-greens-g400 text-white shadow-md transition-colors duration-150"
-                            >
-                                <OkIcon className="w-5 h-5" />
-                            </button>
+                            {multiClickDrawType !== 'route' && (
+                                <button
+                                    title="Finish drawing"
+                                    onClick={() =>
+                                        window.dispatchEvent(
+                                            new CustomEvent('finishGeoDraw')
+                                        )
+                                    }
+                                    className="w-10 h-10 rounded-lg flex items-center justify-center bg-greens-g400 text-white shadow-md transition-colors duration-150"
+                                >
+                                    <OkIcon className="w-5 h-5" />
+                                </button>
+                            )}
                             <button
                                 title="Cancel drawing"
                                 onClick={() =>
@@ -2482,9 +2551,17 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                             feed={cameraFeed}
                             readAnchor={readMapAnchor}
                             onAddPoint={addPlaceAsPoint}
+                            onAddArea={addPlaceAsArea}
                             onDismiss={dismissPlaceMarker}
                         />
                     )}
+                    {pendingRouteStrokes.map(({ key, at }) => (
+                        <RoutePencilSpinner
+                            key={key}
+                            at={at}
+                            feed={cameraFeed}
+                        />
+                    ))}
                     {!isMobile && (
                         <ChromeReveal
                             shown={mapFirstPaint}
