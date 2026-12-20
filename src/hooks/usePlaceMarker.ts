@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { lngLatToSurface } from '../baseTypes/mercator'
+import { lngLatToSurface, makeLngLatToSurface } from '../baseTypes/mercator'
 import type { MapAnchor } from '../baseTypes/types'
 import type { ActivePlaceMarker, PlaceMarkerInfo } from '../types/placeMarker'
 
@@ -7,6 +7,7 @@ interface PlaceMarkerTarget {
     x: number
     y: number
     name: string
+    outline?: { x: number; y: number }[]
 }
 
 export interface PlaceMarkerApi {
@@ -36,7 +37,14 @@ export function usePlaceMarker(
         const anchor = readAnchor()
         if (!marker || !anchor) return null
         setMarker(null)
-        return { ...lngLatToSurface(marker.lngLat, anchor), name: marker.name }
+        const toSurface = makeLngLatToSurface(anchor)
+        return {
+            ...lngLatToSurface(marker.lngLat, anchor),
+            name: marker.name,
+            outline: marker.area?.outline.map(([lng, lat]) =>
+                toSurface(lng, lat)
+            ),
+        }
     }
 
     return { marker, show, dismiss, take }

@@ -265,7 +265,9 @@ const PrimarySidebar = ({ chromeShown }: PrimarySidebarProps): ReactElement => {
         const root = document.getElementById('main-two-root')
         if (root) root.style.cursor = 'crosshair'
 
-        window.dispatchEvent(new CustomEvent('multiClickDrawStart'))
+        window.dispatchEvent(
+            new CustomEvent('multiClickDrawStart', { detail: { type: label } })
+        )
     }
 
     const addElement = (label: string): void => {
@@ -291,6 +293,9 @@ const PrimarySidebar = ({ chromeShown }: PrimarySidebarProps): ReactElement => {
                 break
             case 'pencil':
                 togglePencilMode(true)
+                break
+            case 'routePencil':
+                togglePencilMode(true, true)
                 break
             case 'rubber':
                 togglePencilMode(false)

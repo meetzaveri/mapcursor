@@ -482,6 +482,7 @@ export interface RouteOptions {
     turnPenalty: number
     maxCost: number
     maxSettled?: number
+    edgeWeight?: (edge: number) => number
 }
 
 const DEFAULT_MAX_SETTLED = 60000
@@ -555,12 +556,17 @@ export function routeAlongRoads(
     g: RoadGraph,
     start: SnapResult,
     end: SnapResult,
-    { turnPenalty, maxCost, maxSettled = DEFAULT_MAX_SETTLED }: RouteOptions
+    {
+        turnPenalty,
+        maxCost,
+        maxSettled = DEFAULT_MAX_SETTLED,
+        edgeWeight = (): number => 1,
+    }: RouteOptions
 ): Pt[] | null {
     if (start.edge === end.edge) return dedupe([start.point, end.point])
 
-    const startLen = g.edgeLen[start.edge]!
-    const endLen = g.edgeLen[end.edge]!
+    const startLen = g.edgeLen[start.edge]! * edgeWeight(start.edge)
+    const endLen = g.edgeLen[end.edge]! * edgeWeight(end.edge)
 
     const best = new Map<number, number>()
     const prev = new Map<number, number>()
@@ -606,7 +612,10 @@ export function routeAlongRoads(
                 continue
             }
 
-            const total = cost + turnCost + g.edgeLen[edgeOf(next)]!
+            const total =
+                cost +
+                turnCost +
+                g.edgeLen[edgeOf(next)]! * edgeWeight(edgeOf(next))
             if (total > maxCost) continue
             const known = best.get(next)
             if (known === undefined || total < known) {

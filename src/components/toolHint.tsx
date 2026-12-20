@@ -25,7 +25,18 @@ const TOOL_HINTS: Record<string, { desktop: ReactNode; mobile: ReactNode }> = {
                 <Key>Esc</Key> or <Key>Enter</Key> to exit from route tool.
             </>
         ),
-        mobile: <>Tap to drop route points. ✓ to finish, ✗ to cancel.</>,
+        mobile: (
+            <>Press and drag along the roads, then lift to create the route.</>
+        ),
+    },
+    routePencil: {
+        desktop: (
+            <>
+                Sketch a line along the roads you want. It snaps to the nearest
+                roads when you let go. Works best zoomed in.
+            </>
+        ),
+        mobile: <>Sketch along roads. It snaps to them when you lift.</>,
     },
     area: {
         desktop: (

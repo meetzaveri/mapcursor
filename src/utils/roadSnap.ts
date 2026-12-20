@@ -14,7 +14,7 @@ import {
 
 const SNAP_RADIUS_PX = 160
 
-const TURN_PENALTY_METERS = 30
+export const TURN_PENALTY_METERS = 30
 
 const MAX_DETOUR_FACTOR = 4
 const MIN_SEARCH_METERS = 400
@@ -32,10 +32,12 @@ export function invalidateRoadGraph(): void {
     graph = null
 }
 
-function ensureGraph(): RoadGraph | null {
+function ensureGraph(fresh = false): RoadGraph | null {
     const now = Date.now()
-    if (graph && now - builtAt < MAX_GRAPH_AGE_MS) return graph
-    if (now - lastAttemptAt < MIN_REBUILD_INTERVAL_MS) return graph
+    if (!fresh) {
+        if (graph && now - builtAt < MAX_GRAPH_AGE_MS) return graph
+        if (now - lastAttemptAt < MIN_REBUILD_INTERVAL_MS) return graph
+    }
     lastAttemptAt = now
 
     const snapshot = readRoads()
@@ -50,6 +52,10 @@ function ensureGraph(): RoadGraph | null {
     })
     builtAt = now
     return graph
+}
+
+export function readFreshRoadGraph(): RoadGraph | null {
+    return ensureGraph(true)
 }
 
 export interface RouteSnapPreview {

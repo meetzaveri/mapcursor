@@ -93,7 +93,7 @@ export interface BaseContextValue {
     isRubberMode: boolean
     eraserSize: EraserSize
     isPanMode: boolean
-    togglePencilMode: (value: boolean) => void
+    togglePencilMode: (value: boolean, routed?: boolean) => void
     togglePointer: (value: boolean) => void
     togglePanMode: (value: boolean) => void
     setArrowDrawModeInBase: (value: boolean) => void

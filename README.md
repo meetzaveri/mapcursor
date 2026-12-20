@@ -28,15 +28,16 @@ AI Disclaimer: I mean this was only possible with help of coding agents because 
 
 ## What you can do
 
-| Tool   | What it's for                                         |
-| ------ | ----------------------------------------------------- |
-| Point  | Drop a named pin                                      |
-| Route  | Trace a line, optionally snapped to the road network  |
-| Area   | Shade a neighbourhood, a zone or a site               |
-| Radius | A circle that keeps its real-world radius as you zoom |
-| Pencil | Freehand sketching over the map                       |
-| Text   | Labels that stay readable at any zoom                 |
-| Image  | Pin a photo where it was taken                        |
+| Tool         | What it's for                                         |
+| ------------ | ----------------------------------------------------- |
+| Point        | Drop a named pin                                      |
+| Route        | Trace a line, optionally snapped to the road network  |
+| Area         | Shade a neighbourhood, a zone or a site               |
+| Radius       | A circle that keeps its real-world radius as you zoom |
+| Pencil       | Freehand sketching over the map                       |
+| Route pencil | Sketch roughly, get a route snapped to the roads      |
+| Text         | Labels that stay readable at any zoom                 |
+| Image        | Pin a photo where it was taken                        |
 
 Around those tools:
 

@@ -1,6 +1,8 @@
+import type { PlaceArea } from '../utils/placeSearch'
+
 export interface PlaceMarkerInfo {
     name: string
-    countryCode?: string
+    area?: PlaceArea
 }
 
 export interface ActivePlaceMarker extends PlaceMarkerInfo {

@@ -1,0 +1,16 @@
+.mc-route-pencil-spinner {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.mc-route-pencil-spinner__bubble {
+    position: absolute;
+    left: 10px;
+    top: -34px;
+    width: 28px;
+    height: 28px;
+}

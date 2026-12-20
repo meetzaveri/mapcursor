@@ -10,7 +10,7 @@ import {
 } from '../../constants/misc'
 import type { ActivePlaceMarker } from '../../types/placeMarker'
 import type { CameraFeed } from '../../utils/cameraFeed'
-import { countryFlag } from '../../utils/countryFlag'
+import PlaceOutline from './placeOutline'
 import './placeMarker.css'
 
 const CLICK_SLOP_PX = 5
@@ -20,6 +20,7 @@ interface PlaceMarkerProps {
     feed: CameraFeed
     readAnchor: () => MapAnchor | null
     onAddPoint: () => void
+    onAddArea: () => void
     onDismiss: () => void
 }
 
@@ -28,6 +29,7 @@ const PlaceMarker = ({
     feed,
     readAnchor,
     onAddPoint,
+    onAddArea,
     onDismiss,
 }: PlaceMarkerProps): ReactElement => {
     const rootRef = useRef<HTMLDivElement | null>(null)
@@ -82,54 +84,60 @@ const PlaceMarker = ({
         }
     }, [onDismiss])
 
-    const flag = countryFlag(marker.countryCode)
     const size = (POINT_RADIUS + POINT_BORDER_WIDTH) * 2
+    const { area } = marker
 
     return (
-        <div
-            ref={rootRef}
-            className="mc-place-marker"
-            data-testid="place-marker"
-        >
-            <span
-                ref={pointRef}
-                className="mc-place-marker__point"
-                style={{
-                    left: -size / 2,
-                    top: -size / 2,
-                    width: size,
-                    height: size,
-                    background: POINT_COLOR,
-                    border: `${POINT_BORDER_WIDTH}px solid ${POINT_BORDER_COLOR}`,
-                }}
-            />
+        <>
+            {area && (
+                <PlaceOutline
+                    outline={area.outline}
+                    feed={feed}
+                    readAnchor={readAnchor}
+                />
+            )}
             <div
-                className="mc-place-marker__chip flex items-center gap-1.5 pl-2.5 pr-1 py-1
-                    bg-card-bg border border-border-panel rounded-card shadow-card"
+                ref={rootRef}
+                className="mc-place-marker"
+                data-testid="place-marker"
             >
-                {flag && (
-                    <span className="leading-none" aria-hidden="true">
-                        {flag}
-                    </span>
+                {!area && (
+                    <span
+                        ref={pointRef}
+                        className="mc-place-marker__point"
+                        style={{
+                            left: -size / 2,
+                            top: -size / 2,
+                            width: size,
+                            height: size,
+                            background: POINT_COLOR,
+                            border: `${POINT_BORDER_WIDTH}px solid ${POINT_BORDER_COLOR}`,
+                        }}
+                    />
                 )}
-                <span
-                    className="max-w-[160px] tablet-landscape:max-w-[220px] truncate text-xs font-medium text-ink"
-                    title={marker.name}
+                <div
+                    className="mc-place-marker__chip flex items-center gap-1.5 pl-2.5 pr-1 py-1
+                    bg-card-bg border border-border-panel rounded-card shadow-card"
                 >
-                    {marker.name}
-                </span>
-                <button
-                    ref={addRef}
-                    type="button"
-                    onClick={onAddPoint}
-                    className="ml-1 h-9 tablet-landscape:h-7 px-2.5 tablet-landscape:px-2 rounded text-xs font-medium text-white
+                    <span
+                        className="max-w-[160px] tablet-landscape:max-w-[220px] truncate text-xs font-medium text-ink"
+                        title={marker.name}
+                    >
+                        {marker.name}
+                    </span>
+                    <button
+                        ref={addRef}
+                        type="button"
+                        onClick={area ? onAddArea : onAddPoint}
+                        className="ml-1 h-9 tablet-landscape:h-7 px-2.5 tablet-landscape:px-2 rounded text-xs font-medium text-white
                         bg-accent hover:bg-accent-dark cursor-pointer
                         transition-colors duration-150"
-                >
-                    + Add as point
-                </button>
+                    >
+                        {area ? '+ Add as area' : '+ Add as point'}
+                    </button>
+                </div>
             </div>
-        </div>
+        </>
     )
 }
 
