@@ -118,7 +118,7 @@ export interface UseMetaPropertiesApi {
     persistToBase: (
         serverBaseId: string,
         objectIdMap: ReadonlyMap<string, string>
-    ) => Promise<void>
+    ) => Promise<Map<string, string>>
 }
 
 const nowIso = (): string => new Date().toISOString()
@@ -739,8 +739,8 @@ export function useMetaProperties({
         async (
             serverBaseId: string,
             objectIdMap: ReadonlyMap<string, string>
-        ): Promise<void> => {
-            const { addedProperties, values } = mergeMetaSets([], readLocalSet(), {
+        ): Promise<Map<string, string>> => {
+            const { addedProperties, values, propertyIdMap } = mergeMetaSets([], readLocalSet(), {
                 baseId: serverBaseId,
                 objectIdMap,
                 skipProperty: (p) => p.type === 'image',
@@ -757,6 +757,7 @@ export function useMetaProperties({
                     variables: { objects: values.map(valueColumns) },
                 })
             }
+            return propertyIdMap
         },
         [client, readLocalSet]
     )

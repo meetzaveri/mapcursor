@@ -1,10 +1,15 @@
 import { makeLngLatToSurface } from '../../baseTypes/mercator'
 import {
+    CIRCLE_DEFAULTS,
+    CIRCLE_LABEL_COLOR,
     DEFAULT_RESIST,
     ELEMENT_DEFAULTS,
     POINT_COLOR,
     POINT_RADIUS,
 } from '../../constants/misc'
+import { splitStyle, stylePatch } from './simplestyle'
+import type { EditorObjectType } from './simplestyle'
+import { surfaceUnitsPerMeter } from '../../baseTypes/mercator'
 import { geometryFields } from '../geometry'
 import { inferMetaProperties } from './inferMetaProperties'
 import type { ImportFeature, LngLatGeometry } from './parseGeoJson'
@@ -20,12 +25,12 @@ import type { ParsedImport } from '../importBase'
 interface BuildOptions {
     anchor: MapAnchor
     baseId: string
-    datasetId: string
+    datasetId: string | null
     userId: string | null
     newId: () => string
 }
 
-function projectGeometry(
+export function projectGeometry(
     geometry: LngLatGeometry,
     toSurface: (lng: number, lat: number) => { x: number; y: number }
 ): SurfaceGeometry {
@@ -39,11 +44,17 @@ function projectGeometry(
         case 'Point':
             return { type: 'Point', coordinates: p(geometry.coordinates) }
         case 'LineString':
-            return { type: 'LineString', coordinates: geometry.coordinates.map(p) }
+            return {
+                type: 'LineString',
+                coordinates: geometry.coordinates.map(p),
+            }
         case 'Polygon':
             return { type: 'Polygon', coordinates: rings(geometry.coordinates) }
         case 'MultiLineString':
-            return { type: 'MultiLineString', coordinates: rings(geometry.coordinates) }
+            return {
+                type: 'MultiLineString',
+                coordinates: rings(geometry.coordinates),
+            }
         case 'MultiPolygon':
             return {
                 type: 'MultiPolygon',
@@ -52,7 +63,18 @@ function projectGeometry(
     }
 }
 
-function styleFor(type: ImportFeature['componentType']): Partial<ComponentRecord> {
+function styleFor(type: EditorObjectType): Partial<ComponentRecord> {
+    if (type === 'circle') {
+        return {
+            fill: CIRCLE_DEFAULTS.fill,
+            stroke: CIRCLE_DEFAULTS.fill,
+            linewidth: CIRCLE_DEFAULTS.linewidth,
+            opacity: CIRCLE_DEFAULTS.opacity,
+            textColor: CIRCLE_LABEL_COLOR,
+            width: 200,
+            height: 200,
+        }
+    }
     if (type === 'point') {
         return {
             stroke: POINT_COLOR,
@@ -72,19 +94,27 @@ function styleFor(type: ImportFeature['componentType']): Partial<ComponentRecord
     }
 }
 
-function buildRecord(
-    feature: ImportFeature,
+export function buildRecord(
+    feature: {
+        componentType: EditorObjectType
+        sourceFeatureId: string | null
+    },
     id: string,
     geometry: SurfaceGeometry,
-    { baseId, datasetId, userId }: BuildOptions
+    { baseId, datasetId, userId }: Omit<BuildOptions, 'anchor' | 'newId'>,
+    style: Partial<ComponentRecord> = {}
 ): ComponentRecord {
-    const properties: Record<string, unknown> = {
-        sourceFeatureId: feature.sourceFeatureId,
+    const properties: Record<string, unknown> = {}
+    if (feature.sourceFeatureId !== null) {
+        properties.sourceFeatureId = feature.sourceFeatureId
     }
-    if (feature.componentType === 'point') {
+    if (
+        feature.componentType === 'point' ||
+        feature.componentType === 'circle'
+    ) {
         properties.label = ''
-        properties.resist = DEFAULT_RESIST
     }
+    if (feature.componentType === 'point') properties.resist = DEFAULT_RESIST
     return {
         id,
         componentType: feature.componentType,
@@ -103,13 +133,14 @@ function buildRecord(
         fill: 'transparent',
         stroke: null,
         linewidth: null,
+        textColor: null,
         ...styleFor(feature.componentType),
+        ...style,
         ...geometryFields(geometry, properties),
         baseId,
         baseName: null,
         isDummy: null,
         createdAt: null,
-        textColor: null,
         legendPresetId: null,
         updatedBy: userId,
     }
@@ -122,20 +153,27 @@ export function buildGeoJsonImport(
     options: BuildOptions
 ): ParsedImport {
     const toSurface = makeLngLatToSurface(options.anchor)
+    const unitsPerMeter = surfaceUnitsPerMeter(options.anchor)
     const components: ComponentStore = {}
     const metaSources = features.map((feature, position) => {
         const id = options.newId()
+        const { style, rest } = splitStyle(
+            feature.componentType,
+            feature.properties
+        )
+        const styled = stylePatch(feature.componentType, style, unitsPerMeter)
         const record = buildRecord(
             feature,
             id,
             projectGeometry(feature.geometry, toSurface),
-            options
+            options,
+            styled.ok ? styled.patch : {}
         )
         components[id] = { ...record, position }
         return {
             objectId: id,
             objectType: feature.componentType,
-            properties: feature.properties,
+            properties: rest,
         }
     })
 

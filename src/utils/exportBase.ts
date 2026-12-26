@@ -1,4 +1,5 @@
 import type { ComponentStore } from '../types/base'
+import { downloadText } from './downloadFile'
 import type { LegendPreset } from '../types/legend'
 import type { MapBackdropConfig } from '../baseTypes/types'
 import type { MetaPropertySet } from '../types/metaProperty'
@@ -59,13 +60,5 @@ export async function exportBaseAsJson(
 }
 
 function downloadJson(json: string): void {
-    const blob = new Blob([json], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `mapcursor-canvas-${Date.now()}.json`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    downloadText(json, `mapcursor-canvas-${Date.now()}.json`, 'application/json')
 }

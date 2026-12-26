@@ -3627,6 +3627,7 @@ const Canvas: React.FC<CanvasProps> = (props) => {
         isPersisted,
         showCanvasNotice,
         meta,
+        importDataFiles,
     } = useBaseContext()
 
     const homeToolRef = useRef<string>('pointer')
@@ -3713,6 +3714,7 @@ const Canvas: React.FC<CanvasProps> = (props) => {
         isPersisted,
         addToLocalComponentStore,
         showCanvasNotice,
+        onDataFiles: importDataFiles,
     })
 
     useEffect(() => {

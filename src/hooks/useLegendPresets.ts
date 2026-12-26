@@ -5,6 +5,7 @@ import { useMutation } from '@apollo/client'
 import {
     DELETE_LEGEND_PRESET,
     INSERT_LEGEND_PRESET,
+    INSERT_BULK_LEGEND_PRESETS,
     UPDATE_LEGEND_PRESET,
 } from '../schema/mutations'
 import { LEGEND_PRESETS_KEY_PREFIX } from '../constants/misc'
@@ -32,6 +33,9 @@ export interface UseLegendPresetsApi {
     legendPresets: LegendPreset[]
     legendPresetsRef: MutableRefObject<LegendPreset[]>
     createPreset: (input: LegendPresetInput) => LegendPreset
+    createPresets: (
+        inputs: readonly LegendPresetInput[]
+    ) => Promise<LegendPreset[]>
     updatePreset: (
         id: string,
         patch: Partial<LegendPresetInput>
@@ -87,8 +91,7 @@ export function writeLegendPresetsLocal(
 function writeLocal(baseId: string, presets: LegendPreset[]): void {
     try {
         localStorage.setItem(keyFor(baseId), JSON.stringify(presets))
-    } catch (_) {
-    }
+    } catch (_) {}
 }
 
 export function useLegendPresets({
@@ -100,6 +103,9 @@ export function useLegendPresets({
     const legendPresetsRef = useRef<LegendPreset[]>([])
 
     const [insertLegendPreset] = useMutation(INSERT_LEGEND_PRESET, {
+        ignoreResults: true,
+    })
+    const [insertBulkLegendPresets] = useMutation(INSERT_BULK_LEGEND_PRESETS, {
         ignoreResults: true,
     })
     const [updateLegendPreset] = useMutation(UPDATE_LEGEND_PRESET, {
@@ -163,8 +169,58 @@ export function useLegendPresets({
         [baseId, commit, insertLegendPreset, isPersistedRef]
     )
 
+    // Awaitable, unlike createPreset: rows that reference these presets by
+    // foreign key must not be inserted before they exist.
+    const createPresets = useCallback(
+        async (
+            inputs: readonly LegendPresetInput[]
+        ): Promise<LegendPreset[]> => {
+            const start = legendPresetsRef.current.length
+            const created = inputs.map((input, i): LegendPreset => ({
+                id: generateUUID(),
+                baseId,
+                name: input.name,
+                elementType: input.elementType,
+                style: input.style,
+                position: start + i,
+                createdBy: null,
+            }))
+            if (created.length === 0) return created
+            const previous = legendPresetsRef.current
+            commit([...previous, ...created])
+            if (isPersistedRef.current) {
+                try {
+                    await insertBulkLegendPresets({
+                        variables: {
+                            objects: created.map((p) => ({
+                                id: p.id,
+                                baseId,
+                                name: p.name,
+                                elementType: p.elementType,
+                                style: p.style,
+                                position: p.position,
+                            })),
+                        },
+                    })
+                } catch (e) {
+                    commit(
+                        legendPresetsRef.current.filter(
+                            (p) => !created.includes(p)
+                        )
+                    )
+                    throw e
+                }
+            }
+            return created
+        },
+        [baseId, commit, insertBulkLegendPresets, isPersistedRef]
+    )
+
     const updatePreset = useCallback(
-        (id: string, patch: Partial<LegendPresetInput>): LegendPreset | null => {
+        (
+            id: string,
+            patch: Partial<LegendPresetInput>
+        ): LegendPreset | null => {
             const current = legendPresetsRef.current.find((p) => p.id === id)
             if (!current) return null
             const next: LegendPreset = {
@@ -215,6 +271,7 @@ export function useLegendPresets({
         legendPresets,
         legendPresetsRef,
         createPreset,
+        createPresets,
         updatePreset,
         deletePreset,
         replacePresets,

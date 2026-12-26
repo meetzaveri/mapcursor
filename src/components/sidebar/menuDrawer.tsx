@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
+import { exportBaseAsGeoJson } from '../../utils/geojson/exportGeoJson'
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import routes from '../../routes'
@@ -168,6 +169,8 @@ const MenuDrawer = (): ReactElement => {
         goToPlace,
         legendPresets,
         meta,
+        setGeoJsonEditorOpen,
+        showCanvasNotice,
     } = useBaseContext()
     const { isMobile } = useMediaQueryUtils()
     const showSearchEntry = isMobile
@@ -227,6 +230,33 @@ const MenuDrawer = (): ReactElement => {
         }
     }
 
+    const handleExportGeoJson = (): void => {
+        setShowExportSubmenu(false)
+        setShowMenu(false)
+        const anchor = readBackdropConfig().mapAnchor
+        if (!anchor) return
+        const records = Object.values(stateRefForComponentStore.current)
+        void meta
+            .exportSet()
+            .then((metaSet) => {
+                const exported = exportBaseAsGeoJson({
+                    components: stateRefForComponentStore.current,
+                    anchor,
+                    metaProperties: metaSet.properties,
+                    metaValues: metaSet.values,
+                })
+                const left = records.length - exported
+                if (exported === 0) {
+                    showCanvasNotice('There are no points, areas, routes or circles to export.')
+                } else if (left > 0) {
+                    showCanvasNotice(
+                        `Exported ${exported} object${exported === 1 ? '' : 's'}. Pencil, text and image objects aren't part of GeoJSON, so ${left} ${left === 1 ? 'was' : 'were'} left out.`
+                    )
+                }
+            })
+            .catch(() => showCanvasNotice('Could not export this map.'))
+    }
+
     const handleExportJson = (): void => {
         const scene = twoJSInstance?.scene
         const viewport = scene
@@ -250,6 +280,11 @@ const MenuDrawer = (): ReactElement => {
             )
         setShowExportSubmenu(false)
         setShowMenu(false)
+    }
+
+    const handleOpenGeoJsonEditor = (): void => {
+        setShowMenu(false)
+        setGeoJsonEditorOpen(true)
     }
 
     const handleImportJson = (): void => {
@@ -522,6 +557,15 @@ const MenuDrawer = (): ReactElement => {
                                     </button>
                                     <button
                                         className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                            hover:bg-sidebar rounded cursor-pointer
+                                            transition-colors ease-in-out duration-150"
+                                        style={{ width: 'calc(100% - 8px)' }}
+                                        onClick={handleExportGeoJson}
+                                    >
+                                        <span>Export as GeoJSON</span>
+                                    </button>
+                                    <button
+                                        className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
                                             rounded transition-colors ease-in-out duration-150
                                             disabled:opacity-50 disabled:cursor-default"
                                         style={{ width: 'calc(100% - 8px)' }}
@@ -594,6 +638,21 @@ const MenuDrawer = (): ReactElement => {
                                 </div>
                             )}
                         </div>
+
+                        {!isMobile && (
+                            <button
+                                className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                    hover:bg-sidebar rounded cursor-pointer
+                                    transition-colors ease-in-out duration-150"
+                                style={{ width: 'calc(100% - 8px)' }}
+                                onClick={handleOpenGeoJsonEditor}
+                            >
+                                <span aria-hidden="true" className="w-4 text-center font-mono text-xs">
+                                    {'{}'}
+                                </span>
+                                <span>Edit as GeoJSON</span>
+                            </button>
+                        )}
 
                         <button
                             className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid

@@ -3,8 +3,9 @@ import type { ReactElement } from 'react'
 import Modal from '../common/modal'
 import { useBaseContext } from '../../views/Base/baseContext'
 import { useMediaQueryUtils } from '../../constants/exportHooks'
-import { LegendList, useLegendWizard } from './legendPanel'
+import { LegendList, useColourRuleWizard, useLegendWizard } from './legendPanel'
 import LegendPresetWizard from './legendPresetWizard'
+import ColourRuleWizard from './colourRuleWizard'
 
 interface LegendPanelModalProps {
     open: boolean
@@ -18,11 +19,15 @@ export default function LegendPanelModal({
     const { legendPresets, legendPresetCounts, deleteLegendPreset } =
         useBaseContext()
     const wizard = useLegendWizard()
+    const colourRule = useColourRuleWizard()
     const { isMobile } = useMediaQueryUtils()
 
     return (
         <>
-            <Modal open={open && !wizard.wizardOpen} onClose={onClose}>
+            <Modal
+                open={open && !wizard.wizardOpen && !colourRule.open}
+                onClose={onClose}
+            >
                 <div
                     style={{
                         minWidth: 'min(320px, calc(100vw - 96px))',
@@ -42,6 +47,7 @@ export default function LegendPanelModal({
                             onCreate={wizard.openCreate}
                             onEdit={wizard.openEdit}
                             onDelete={deleteLegendPreset}
+                            onColourBy={colourRule.show}
                             blockMismatches={isMobile}
                         />
                     </div>
@@ -53,6 +59,11 @@ export default function LegendPanelModal({
                 editing={wizard.editing}
                 onClose={wizard.close}
                 onSave={wizard.save}
+            />
+            <ColourRuleWizard
+                open={colourRule.open}
+                editing={colourRule.editing}
+                onClose={colourRule.close}
             />
         </>
     )

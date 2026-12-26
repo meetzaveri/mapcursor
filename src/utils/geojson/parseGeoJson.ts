@@ -11,6 +11,8 @@ export interface ImportFeature {
     geometry: LngLatGeometry
     properties: Record<string, unknown>
     sourceFeatureId: string
+    explicitId: string | null
+    featureIndex: number
 }
 
 export type SkipReason = 'noGeometry' | 'unsupported' | 'invalid' | 'outOfRange'
@@ -154,6 +156,8 @@ interface RawFeature {
     geometry: unknown
     properties: Record<string, unknown>
     sourceFeatureId: string
+    explicitId: string | null
+    featureIndex: number
 }
 
 function rawFeatures(raw: Record<string, unknown>): RawFeature[] {
@@ -162,6 +166,8 @@ function rawFeatures(raw: Record<string, unknown>): RawFeature[] {
         const props = feature.properties
         const id = feature.id
         return {
+            explicitId: typeof id === 'string' || typeof id === 'number' ? String(id) : null,
+            featureIndex: i,
             geometry: feature.geometry,
             properties:
                 props && typeof props === 'object' && !Array.isArray(props)
@@ -180,7 +186,9 @@ function rawFeatures(raw: Record<string, unknown>): RawFeature[] {
         return raw.features.map(asFeature)
     }
     if (raw.type === 'Feature') return [asFeature(raw, 0)]
-    return [{ geometry: raw, properties: {}, sourceFeatureId: '0' }]
+    return [
+        { geometry: raw, properties: {}, sourceFeatureId: '0', explicitId: null, featureIndex: 0 },
+    ]
 }
 
 function rejectProjectedCrs(raw: Record<string, unknown>): void {
@@ -211,7 +219,10 @@ function extendBounds(bounds: LngLatBounds | null, geometry: LngLatGeometry): Ln
     return b
 }
 
-export function parseGeoJson(raw: unknown): GeoJsonParseResult {
+export function parseGeoJson(
+    raw: unknown,
+    { allowEmpty = false }: { allowEmpty?: boolean } = {}
+): GeoJsonParseResult {
     if (!isGeoJson(raw)) throw new GeoJsonImportError('This is not a GeoJSON file.')
     const root = raw as Record<string, unknown>
     rejectProjectedCrs(root)
@@ -262,6 +273,8 @@ export function parseGeoJson(raw: unknown): GeoJsonParseResult {
                 geometry: lngLat,
                 properties: source.properties,
                 sourceFeatureId: source.sourceFeatureId,
+                explicitId: source.explicitId,
+                featureIndex: source.featureIndex,
             })
             bounds = extendBounds(bounds, lngLat)
         })
@@ -274,7 +287,7 @@ export function parseGeoJson(raw: unknown): GeoJsonParseResult {
             "The coordinates in this file aren't longitude/latitude, so it was probably exported in a projected coordinate system. Re-export it as WGS 84 (EPSG:4326) and try again."
         )
     }
-    if (features.length === 0) {
+    if (features.length === 0 && !allowEmpty) {
         throw new GeoJsonImportError('This GeoJSON has no shapes mapcursor can draw.')
     }
     return { features, total: sources.length, skipped, bounds }

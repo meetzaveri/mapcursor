@@ -13,6 +13,8 @@ import type {
     GetMetaValuesForObjectsQueryVariables,
     GetMetaValuesForBaseQuery,
     GetMetaValuesForBaseQueryVariables,
+    GetMetaValuesForPropertiesQuery,
+    GetMetaValuesForPropertiesQueryVariables,
 } from '../generated'
 
 export const GET_COMPONENT_TYPES: TypedDocumentNode<
@@ -83,6 +85,31 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
             type
             position
             createdBy
+        }
+        # Classification rules ride along for the legend's reason: the
+        # legend shows them, and they must be known before objects paint.
+        classifications: legends_classification(
+            where: { baseId: { _eq: $baseId } }
+            order_by: { position: asc }
+        ) {
+            id
+            baseId
+            propertyId
+            elementType
+            kind
+            fallbackPresetId
+            datasetId
+            position
+            createdBy
+            classes(order_by: { position: asc }) {
+                id
+                presetId
+                position
+                min
+                max
+                value
+                label
+            }
         }
         components: components_component(
             where: { baseId: { _eq: $baseId } }
@@ -186,6 +213,24 @@ export const GET_META_VALUES_FOR_BASE: TypedDocumentNode<
             objectType
             value
             createdBy
+        }
+    }
+`
+
+export const GET_META_VALUES_FOR_PROPERTIES: TypedDocumentNode<
+    GetMetaValuesForPropertiesQuery,
+    GetMetaValuesForPropertiesQueryVariables
+> = gql`
+    query getMetaValuesForProperties($baseId: uuid!, $propertyIds: [uuid!]!) {
+        metaValues: meta_propertyValue(
+            where: {
+                baseId: { _eq: $baseId }
+                propertyId: { _in: $propertyIds }
+            }
+        ) {
+            propertyId
+            objectId
+            value
         }
     }
 `

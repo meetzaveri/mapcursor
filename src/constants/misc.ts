@@ -35,6 +35,7 @@ export const VIEWPORT_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const MAP_ANCHOR_KEY_PREFIX = 'mapcursor_map_anchor_'
 
 export const LEGEND_PRESETS_KEY_PREFIX = 'mapcursor_legend_presets_'
+export const CLASSIFICATIONS_KEY_PREFIX = 'mapcursor_classifications_'
 
 export const META_PROPERTIES_KEY_PREFIX = 'mapcursor_meta_'
 

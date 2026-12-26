@@ -124,6 +124,7 @@ export interface MergeMetaOptions {
 export interface MergeMetaResult {
     addedProperties: MetaProperty[]
     values: MetaValue[]
+    propertyIdMap: Map<string, string>
 }
 
 export function mergeMetaSets(
@@ -174,7 +175,7 @@ export function mergeMetaSets(
         })
     })
 
-    return { addedProperties, values }
+    return { addedProperties, values, propertyIdMap }
 }
 
 export function copyValuesToObjects(

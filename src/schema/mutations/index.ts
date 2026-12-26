@@ -45,6 +45,12 @@ import type {
     DeleteMetaValueMutationVariables,
     DeleteMetaValueByCellMutation,
     DeleteMetaValueByCellMutationVariables,
+    SaveClassificationMutation,
+    SaveClassificationMutationVariables,
+    DeleteClassificationMutation,
+    DeleteClassificationMutationVariables,
+    InsertBulkClassificationsMutation,
+    InsertBulkClassificationsMutationVariables,
 } from '../generated'
 
 export const UPDATE_COMPONENT_INFO: TypedDocumentNode<
@@ -382,6 +388,68 @@ export const DELETE_META_VALUE_BY_CELL: TypedDocumentNode<
                 objectId: { _eq: $objectId }
             }
         ) {
+            affected_rows
+        }
+    }
+`
+
+// One request, one transaction: upsert the rule, then replace its classes.
+export const SAVE_CLASSIFICATION: TypedDocumentNode<
+    SaveClassificationMutation,
+    SaveClassificationMutationVariables
+> = gql`
+    mutation saveClassification(
+        $id: uuid!
+        $rule: legends_classification_insert_input!
+        $classes: [legends_classificationClass_insert_input!]!
+    ) {
+        rule: insert_legends_classification_one(
+            object: $rule
+            on_conflict: {
+                constraint: classification_pkey
+                update_columns: [
+                    propertyId
+                    kind
+                    fallbackPresetId
+                    datasetId
+                    position
+                    updatedAt
+                    updatedBy
+                ]
+            }
+        ) {
+            id
+        }
+        cleared: delete_legends_classificationClass(
+            where: { classificationId: { _eq: $id } }
+        ) {
+            affected_rows
+        }
+        classes: insert_legends_classificationClass(objects: $classes) {
+            affected_rows
+        }
+    }
+`
+
+export const DELETE_CLASSIFICATION: TypedDocumentNode<
+    DeleteClassificationMutation,
+    DeleteClassificationMutationVariables
+> = gql`
+    mutation deleteClassification($id: uuid!) {
+        delete_legends_classification_by_pk(id: $id) {
+            id
+        }
+    }
+`
+
+export const INSERT_BULK_CLASSIFICATIONS: TypedDocumentNode<
+    InsertBulkClassificationsMutation,
+    InsertBulkClassificationsMutationVariables
+> = gql`
+    mutation insertBulkClassifications(
+        $objects: [legends_classification_insert_input!]!
+    ) {
+        insert_legends_classification(objects: $objects) {
             affected_rows
         }
     }

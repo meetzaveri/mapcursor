@@ -11,6 +11,9 @@ import { LEGEND_PANEL_MOVED_EVENT } from '../../constants/misc'
 import PresetPreview from './presetPreview'
 import LegendPresetWizard from './legendPresetWizard'
 import ApplyPresetButton from './applyPresetButton'
+import ColourRuleWizard from './colourRuleWizard'
+import ClassificationList, { presetIdsOwnedByRules } from './classificationList'
+import type { Classification } from '../../types/classification'
 import { LEGEND_TYPE_LABELS } from '../../types/legend'
 import type { LegendPreset } from '../../types/legend'
 import type { LegendPresetInput } from '../../hooks/useLegendPresets'
@@ -37,20 +40,25 @@ interface LegendListProps {
     onCreate: () => void
     onEdit: (preset: LegendPreset) => void
     onDelete: (id: string) => void
+    onColourBy?: (rule: Classification | null) => void
     blockMismatches?: boolean
 }
 
 const MISMATCH_NOTICE_MS = 2500
 
 export function LegendList({
-    presets,
+    presets: allPresets,
     counts,
     onCreate,
     onEdit,
     onDelete,
+    onColourBy,
     blockMismatches = false,
 }: LegendListProps): ReactElement {
-    const { selectedComponent, applyLegendPresetToSelection } = useBaseContext()
+    const { selectedComponent, applyLegendPresetToSelection, classifications } =
+        useBaseContext()
+    const owned = presetIdsOwnedByRules(classifications)
+    const presets = allPresets.filter((p) => !owned.has(p.id))
     const selection = readSelectedPresetTarget(selectedComponent)
     const selectedType = blockMismatches
         ? readSelectedTypeLabel(selectedComponent)
@@ -74,7 +82,18 @@ export function LegendList({
         setBlockedId((current) => (current === preset.id ? null : preset.id))
     }
 
-    if (presets.length === 0) {
+    const colourByButton = onColourBy && (
+        <button
+            type="button"
+            onClick={(): void => onColourBy(null)}
+            className="w-full h-8 text-xs text-center text-accent-dark border-t
+                border-border-panel hover:bg-sidebar transition-colors duration-150"
+        >
+            + Colour by property
+        </button>
+    )
+
+    if (presets.length === 0 && classifications.length === 0) {
         return (
             <div className="px-3 py-4 text-center">
                 <div className="text-xs text-ink-muted mb-3">
@@ -89,12 +108,29 @@ export function LegendList({
                 >
                     Create a Legend Preset
                 </button>
+                {onColourBy && (
+                    <button
+                        type="button"
+                        onClick={(): void => onColourBy(null)}
+                        className="w-full h-8 mt-2 text-xs rounded-md text-accent-dark
+                            hover:bg-sidebar transition-colors duration-150"
+                    >
+                        Colour by property
+                    </button>
+                )}
             </div>
         )
     }
 
     return (
         <div>
+            {onColourBy && (
+                <ClassificationList
+                    rules={classifications}
+                    counts={counts}
+                    onEdit={onColourBy}
+                />
+            )}
             <ul className="max-h-72 overflow-y-auto">
                 {presets.map((preset) => {
                     const count = counts[preset.id] ?? 0
@@ -228,6 +264,7 @@ export function LegendList({
             >
                 + New Legend Preset
             </button>
+            {colourByButton}
         </div>
     )
 }
@@ -263,11 +300,31 @@ export function useLegendWizard(): {
     }
 }
 
+export function useColourRuleWizard(): {
+    open: boolean
+    editing: Classification | null
+    show: (rule: Classification | null) => void
+    close: () => void
+} {
+    const [open, setOpen] = useState(false)
+    const [editing, setEditing] = useState<Classification | null>(null)
+    return {
+        open,
+        editing,
+        show: (rule): void => {
+            setEditing(rule)
+            setOpen(true)
+        },
+        close: (): void => setOpen(false),
+    }
+}
+
 export default function LegendPanel(): ReactElement | null {
     const { legendPresets, legendPresetCounts, deleteLegendPreset } =
         useBaseContext()
     const { isMobile } = useMediaQueryUtils()
     const wizard = useLegendWizard()
+    const colourRule = useColourRuleWizard()
     const [collapsed, setCollapsed] = useState(false)
     const panelRef = useRef<HTMLDivElement>(null)
     const { position, isDragging, gripHandlers } = useDraggablePanel(
@@ -341,6 +398,7 @@ export default function LegendPanel(): ReactElement | null {
                                 onCreate={wizard.openCreate}
                                 onEdit={wizard.openEdit}
                                 onDelete={deleteLegendPreset}
+                                onColourBy={colourRule.show}
                             />
                         </div>
                     )}
@@ -352,6 +410,11 @@ export default function LegendPanel(): ReactElement | null {
                 editing={wizard.editing}
                 onClose={wizard.close}
                 onSave={wizard.save}
+            />
+            <ColourRuleWizard
+                open={colourRule.open}
+                editing={colourRule.editing}
+                onClose={colourRule.close}
             />
         </>
     )

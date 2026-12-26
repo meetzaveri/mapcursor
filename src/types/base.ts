@@ -7,6 +7,9 @@ import type { ServerBaseConfig } from '../baseTypes/serverConfig'
 import type { LegendPreset } from './legend'
 import type { LegendPresetInput } from '../hooks/useLegendPresets'
 import type { UseMetaPropertiesApi } from '../hooks/useMetaProperties'
+import type { PropertyValue } from '../hooks/usePropertyValuesLoader'
+import type { Classification } from './classification'
+import type { ColourRuleDraft } from '../utils/classification/colourRule'
 
 export type SurfacePosition = [number, number]
 
@@ -85,6 +88,7 @@ export interface BaseContextValue {
     createBaseLoading: boolean
     clearBase: () => void
     beginBaseImport: () => void
+    importDataFiles: (files: File[]) => void
     showCanvasNotice: (message: string, durationMs?: number) => void
 
     twoJSInstance: Two | null
@@ -156,6 +160,11 @@ export interface BaseContextValue {
     applyLegendPresetToSelection: (preset: LegendPreset | null) => void
     legendPresetCounts: Record<string, number>
 
+    classifications: Classification[]
+    saveColourRule: (draft: ColourRuleDraft) => Promise<void>
+    removeColourRule: (id: string) => Promise<void>
+    loadPropertyValues: (propertyId: string) => Promise<PropertyValue[]>
+
     meta: UseMetaPropertiesApi
 
     reorderSelected: (op: 'front' | 'forward' | 'backward' | 'back') => void
@@ -186,6 +195,10 @@ export interface BaseContextValue {
     bucketLog: HistoryEntry[]
     bucketLogRef: MutableRefObject<HistoryEntry[]>
     recordBatchToHistoryLog: (entries: HistoryEntry[]) => void
+    commitBatch: (entries: HistoryEntry[]) => void
+    readMapAnchor: () => MapAnchor | null
+    geoJsonEditorOpen: boolean
+    setGeoJsonEditorOpen: (open: boolean) => void
     undoLastAction: () => void
     redoLastAction: () => void
 

@@ -26,6 +26,13 @@ export interface ParsedImport {
     excludedImages: number
 }
 
+const DATA_FILE_RE = /\.((geo)?json|craftbase)$/i
+const DATA_MIME_TYPES = new Set(['application/json', 'application/geo+json'])
+
+export function isImportableDataFile(file: { name: string; type: string }): boolean {
+    return DATA_FILE_RE.test(file.name) || DATA_MIME_TYPES.has(file.type)
+}
+
 export function openBaseFilePicker(): Promise<string | null> {
     return new Promise((resolve) => {
         const input = document.createElement('input')

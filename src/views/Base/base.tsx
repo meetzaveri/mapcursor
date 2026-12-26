@@ -111,6 +111,14 @@ import {
 } from '../../utils/importBase'
 import { isGeoJson } from '../../utils/geojson/parseGeoJson'
 import { useGeoJsonImport } from '../../hooks/useGeoJsonImport'
+import { useClassifications } from '../../hooks/useClassifications'
+import GeoJsonEditorPane from '../../components/geojsonEditor/geoJsonEditorPane'
+import { useClassificationSync } from '../../hooks/useClassificationSync'
+import { usePropertyValuesLoader } from '../../hooks/usePropertyValuesLoader'
+import { writeClassificationsLocal } from '../../utils/classification/classificationStore'
+import { appliesTo, rulePresetIds } from '../../utils/classification/evaluate'
+import { planColourRule } from '../../utils/classification/colourRule'
+import type { ColourRuleDraft } from '../../utils/classification/colourRule'
 import { restoreImageAssets } from '../../utils/assetStore'
 import { useMetaProperties } from '../../hooks/useMetaProperties'
 import type { UseMetaPropertiesApi } from '../../hooks/useMetaProperties'
@@ -567,6 +575,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         bucketLogRef,
         recordToHistoryLog,
         recordBatchToHistoryLog,
+        commitBatch,
         undoLastAction,
         redoLastAction,
         clearHistory,
@@ -594,6 +603,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         legendPresets,
         legendPresetsRef,
         createPreset,
+        createPresets,
         updatePreset,
         deletePreset,
         replacePresets,
@@ -610,6 +620,26 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         recordToHistoryLog,
     })
     applyMetaHistoryRef.current = metaPropertiesApi.applyHistory
+
+    const {
+        classifications: storedClassifications,
+        classificationsRef,
+        saveClassification,
+        deleteClassification,
+        persistToBase: persistClassificationsToBase,
+    } = useClassifications({
+        baseId,
+        isPersistedRef,
+        seed: getComponentsForBaseData?.classifications,
+    })
+
+    const [geoJsonEditorOpen, setGeoJsonEditorOpen] = useState(false)
+
+    const loadPropertyValues = usePropertyValuesLoader({
+        baseId,
+        isPersistedRef,
+        readLocalValues: () => metaPropertiesApi.readLocalSet().values,
+    })
 
     const [showBaseFullModal, setShowBaseFullModal] = useState(false)
     onDraftOverBudgetRef.current = (): void => {
@@ -831,9 +861,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         rejectIfWontFit,
     })
 
-    const beginBaseImport = useCallback(async (): Promise<void> => {
-        const text = await openBaseFilePicker()
-        if (text == null) return
+    const importText = useCallback((text: string): void => {
         resetGeoJson()
         pendingImportRef.current = null
         setImportError(null)
@@ -866,13 +894,31 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         setShowImportChooser(true)
     }, [prepareGeoJson, resetGeoJson])
 
+    const beginBaseImport = useCallback(async (): Promise<void> => {
+        const text = await openBaseFilePicker()
+        if (text != null) importText(text)
+    }, [importText])
+
+    const importDataFiles = useCallback(
+        (files: File[]): void => {
+            const [file] = files
+            if (!file) return
+            if (files.length > 1) {
+                showCanvasNotice('Drop one file at a time. Importing the first one.')
+            }
+            file.text()
+                .then(importText)
+                .catch(() => showCanvasNotice('Could not read this file.'))
+        },
+        [importText, showCanvasNotice]
+    )
+
     const handleGeoJsonAdd = useCallback(() => {
-        addGeoJson(() => setShowImportChooser(false))
-            .catch((e) => {
-                console.error('[import] GeoJSON add failed', e)
-                setImportError('Could not add this GeoJSON to the map.')
-                setShowImportChooser(true)
-            })
+        addGeoJson(() => setShowImportChooser(false)).catch((e) => {
+            console.error('[import] GeoJSON add failed', e)
+            setImportError('Could not add this GeoJSON to the map.')
+            setShowImportChooser(true)
+        })
     }, [addGeoJson])
 
     const handleImportOpenAsNew = useCallback(() => {
@@ -1792,13 +1838,22 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             })
         }
 
-        await metaPropertiesApi.persistToBase(serverBaseId, componentIdMap)
+        const propertyIdMap = await metaPropertiesApi.persistToBase(
+            serverBaseId,
+            componentIdMap
+        )
+        await persistClassificationsToBase(
+            serverBaseId,
+            presetIdMap,
+            propertyIdMap
+        )
 
         const newLocalId = generateUUID()
 
         try {
             writeAnchorConfig(newLocalId, readBackdropConfig())
             writeLegendPresetsLocal(newLocalId, legendPresetsRef.current)
+            writeClassificationsLocal(newLocalId, classificationsRef.current)
             const localMeta = metaPropertiesApi.readLocalSet()
             writeMetaLocal(newLocalId, {
                 properties: localMeta.properties.map((p) => ({
@@ -2229,6 +2284,18 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         updateComponentBulkPropertiesInLocalStore,
     }
 
+    const classifications = useClassificationSync({
+        baseId,
+        isPersistedRef,
+        classifications: storedClassifications,
+        componentStore,
+        legendPresets,
+        metaProperties: metaPropertiesApi.metaProperties,
+        valuesVersion: metaPropertiesApi.valuesVersion,
+        readLocalValues: () => metaPropertiesApi.readLocalSet().values,
+        applyDeps: legendApplyDeps,
+    })
+
     const snapshotForPreset = useCallback(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (id: string, keys: string[]): Record<string, any> => {
@@ -2319,15 +2386,78 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         ]
     )
 
+    const saveColourRule = useCallback(
+        async (draft: ColourRuleDraft): Promise<void> => {
+            const existing = classificationsRef.current.find(
+                (r) =>
+                    r.elementType === draft.elementType && r.datasetId === null
+            )
+            const plan = planColourRule(
+                draft,
+                existing,
+                legendPresetsRef.current
+            )
+            plan.toUpdate.forEach(({ id, input }) =>
+                updateLegendPreset(id, input)
+            )
+            const created = await createPresets(
+                plan.toCreate.map((c) => c.input)
+            )
+            await saveClassification(plan.build(created.map((p) => p.id)))
+            plan.toDelete.forEach(deletePreset)
+        },
+        [
+            classificationsRef,
+            legendPresetsRef,
+            updateLegendPreset,
+            createPresets,
+            saveClassification,
+            deletePreset,
+        ]
+    )
+
+    // The objects keep their colours: deleting a preset only unbinds them.
+    const removeColourRule = useCallback(
+        async (id: string): Promise<void> => {
+            const rule = classificationsRef.current.find((r) => r.id === id)
+            if (!rule) return
+            await deleteClassification(id)
+            rulePresetIds(rule).forEach(deleteLegendPreset)
+        },
+        [classificationsRef, deleteClassification, deleteLegendPreset]
+    )
+
     const applyLegendPresetToSelection = useCallback(
         (preset: LegendPreset | null): void => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const id = (selectedComponent as any)?.group?.data?.elementData?.id
             if (!id) return
+            const record = stateRefForComponentStore.current[id]
+            const rule =
+                record &&
+                classifications.find(
+                    (r) =>
+                        appliesTo(r, {
+                            id,
+                            componentType: record.componentType,
+                            datasetId: record.datasetId ?? null,
+                        }) &&
+                        !!record.legendPresetId &&
+                        rulePresetIds(r).has(record.legendPresetId)
+                )
+            if (rule) {
+                const property = metaPropertiesApi.metaProperties.find(
+                    (p) => p.id === rule.propertyId
+                )
+                showCanvasNotice(
+                    `Coloured by “${property?.name ?? 'a property'}”. Edit that rule in the legend to change it.`
+                )
+                return
+            }
             applyPresetToElement(legendApplyDeps, id, preset)
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [selectedComponent, twoJSInstance]
+        [selectedComponent, twoJSInstance, classifications]
     )
 
     useEffect(() => {
@@ -2429,6 +2559,10 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         deleteLegendPreset,
         applyLegendPresetToSelection,
         legendPresetCounts,
+        classifications,
+        saveColourRule,
+        removeColourRule,
+        loadPropertyValues,
         meta: metaPropertiesApi,
         reorderSelected,
         fitToContent,
@@ -2456,10 +2590,15 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         bucketLog,
         bucketLogRef,
         recordBatchToHistoryLog,
+        commitBatch,
+        readMapAnchor,
+        geoJsonEditorOpen,
+        setGeoJsonEditorOpen,
         undoLastAction,
         redoLastAction,
         clearBase,
         beginBaseImport,
+        importDataFiles,
     }
 
     return (
@@ -2558,6 +2697,12 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                         <LegendPanel />
                     </ChromeReveal>
                     <MetaPropertiesPanel />
+                    {!isMobile && (
+                        <GeoJsonEditorPane
+                            open={geoJsonEditorOpen}
+                            onClose={(): void => setGeoJsonEditorOpen(false)}
+                        />
+                    )}
                     <MobileSideActions chromeShown={mapFirstPaint} />
                     <Canvas
                         pointerToggle={pointerToggle}

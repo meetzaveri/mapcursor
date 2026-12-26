@@ -152,6 +152,7 @@ export interface ComponentHistoryApi {
     bucketLogRef: MutableRefObject<HistoryEntry[]>
     recordToHistoryLog: (entry: HistoryEntry) => void
     recordBatchToHistoryLog: (entries: HistoryEntry[]) => void
+    commitBatch: (entries: HistoryEntry[]) => void
     undoLastAction: () => void
     redoLastAction: () => void
     clearHistory: (isPersisted: boolean, localDraftKey?: string) => void
@@ -721,6 +722,12 @@ export function useComponentHistory({
     ): void => {
         const two = twoJSInstanceRef.current
         const updatedStore = { ...stateRefForComponentStore.current }
+        // Meta ops run after the objects exist and before they go away.
+        const metaOps = entries.flatMap((e) => (e.action === 'META' ? e.ops : []))
+        const runMeta = (): void => {
+            if (metaOps.length > 0) void applyMetaHistoryRef?.current?.(metaOps, direction)
+        }
+        if (direction === 'undo') runMeta()
 
         entries.forEach((e) => {
             const isInsert =
@@ -862,6 +869,16 @@ export function useComponentHistory({
                     }
                     rewrapCircleAfterResize(sceneGroup, propsToApply)
                     if (
+                        propsToApply.metadata &&
+                        VERTEX_PATH_TYPES.has(sceneGroup.elementData?.componentType)
+                    ) {
+                        window.dispatchEvent(
+                            new CustomEvent(VERTEX_PATH_REVERTED_EVENT, {
+                                detail: { id: e.id, metadata: propsToApply.metadata },
+                            })
+                        )
+                    }
+                    if (
                         propsToApply.width !== undefined ||
                         propsToApply.height !== undefined
                     ) {
@@ -918,6 +935,7 @@ export function useComponentHistory({
 
         stateRefForComponentStore.current = updatedStore
         setComponentStore(updatedStore)
+        if (direction === 'redo') runMeta()
         requestAnimationFrame(() => two?.update())
     }
 
@@ -937,6 +955,14 @@ export function useComponentHistory({
         ]
         writeHistory(updatedLog)
         writeBucket([])
+    }
+
+    // Applies a batch forward through the same path redo takes, then records
+    // it as one undo step: the forward edit and its redo cannot diverge.
+    const commitBatch = (entries: HistoryEntry[]): void => {
+        if (entries.length === 0) return
+        applyBatch(entries, 'redo')
+        recordBatchToHistoryLog(entries)
     }
 
     const captureNextState = (entry: HistoryEntry): HistoryEntry => {
@@ -1063,6 +1089,7 @@ export function useComponentHistory({
         bucketLogRef,
         recordToHistoryLog,
         recordBatchToHistoryLog,
+        commitBatch,
         undoLastAction,
         redoLastAction,
         clearHistory,
