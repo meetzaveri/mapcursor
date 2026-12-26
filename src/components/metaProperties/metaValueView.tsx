@@ -60,10 +60,15 @@ export default function MetaValueView({
     switch (type) {
         case 'image':
             return <ImageThumb value={value} onOpenImage={onOpenImage} />
+        case 'number':
         case 'integer':
             return (
                 <span className="font-mono text-xs text-ink">
-                    {typeof value === 'number' ? value.toLocaleString() : ''}
+                    {typeof value === 'number'
+                        ? value.toLocaleString(undefined, {
+                              maximumFractionDigits: 20,
+                          })
+                        : ''}
                 </span>
             )
         case 'date':

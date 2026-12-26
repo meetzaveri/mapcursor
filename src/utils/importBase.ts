@@ -30,7 +30,8 @@ export function openBaseFilePicker(): Promise<string | null> {
     return new Promise((resolve) => {
         const input = document.createElement('input')
         input.type = 'file'
-        input.accept = '.json,.craftbase,application/json'
+        input.accept =
+            '.json,.geojson,.craftbase,application/json,application/geo+json'
         input.onchange = (): void => {
             const file = input.files?.[0]
             if (!file) {
@@ -105,8 +106,12 @@ function isValidViewport(value: unknown): value is BaseViewport {
 }
 
 export function parseImportedBase(text: string): ParsedImport {
+    return parseImportedBaseValue(JSON.parse(text))
+}
+
+export function parseImportedBaseValue(value: unknown): ParsedImport {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const raw = JSON.parse(text) as any
+    const raw = value as any
     const rawComponents = raw?.components
     if (!rawComponents || typeof rawComponents !== 'object') {
         throw new Error('File does not contain a canvas (no components).')

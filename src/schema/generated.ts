@@ -188,6 +188,7 @@ export type Components_Component_Bool_Exp = {
   componentType?: String_Comparison_Exp | null | undefined;
   createdAt?: Bigint_Comparison_Exp | null | undefined;
   createdBy?: String_Comparison_Exp | null | undefined;
+  datasetId?: Uuid_Comparison_Exp | null | undefined;
   fill?: String_Comparison_Exp | null | undefined;
   fillType?: String_Comparison_Exp | null | undefined;
   height?: Float8_Comparison_Exp | null | undefined;
@@ -196,6 +197,7 @@ export type Components_Component_Bool_Exp = {
   linewidth?: Float8_Comparison_Exp | null | undefined;
   metadata?: Jsonb_Comparison_Exp | null | undefined;
   opacity?: Float_Comparison_Exp | null | undefined;
+  origin?: String_Comparison_Exp | null | undefined;
   position?: Int_Comparison_Exp | null | undefined;
   stroke?: String_Comparison_Exp | null | undefined;
   strokeType?: String_Comparison_Exp | null | undefined;
@@ -227,6 +229,8 @@ export type Components_Component_Insert_Input = {
   componentType?: string | null | undefined;
   createdAt?: number | null | undefined;
   createdBy?: string | null | undefined;
+  /** One id per GeoJSON import (FeatureCollection). NULL for drawn objects. No FK yet: a datasets table may be added later with these ids as its keys. */
+  datasetId?: string | null | undefined;
   fill?: string | null | undefined;
   fillType?: string | null | undefined;
   height?: unknown;
@@ -235,6 +239,8 @@ export type Components_Component_Insert_Input = {
   linewidth?: unknown;
   metadata?: unknown;
   opacity?: number | null | undefined;
+  /** Where the object was born: drawn on the canvas, or imported from GeoJSON. Provenance, not editability: it does not change when the object is edited. */
+  origin?: string | null | undefined;
   position?: number | null | undefined;
   stroke?: string | null | undefined;
   strokeType?: string | null | undefined;
@@ -273,6 +279,8 @@ export type Components_Component_Set_Input = {
   componentType?: string | null | undefined;
   createdAt?: number | null | undefined;
   createdBy?: string | null | undefined;
+  /** One id per GeoJSON import (FeatureCollection). NULL for drawn objects. No FK yet: a datasets table may be added later with these ids as its keys. */
+  datasetId?: string | null | undefined;
   fill?: string | null | undefined;
   fillType?: string | null | undefined;
   height?: unknown;
@@ -281,6 +289,8 @@ export type Components_Component_Set_Input = {
   linewidth?: unknown;
   metadata?: unknown;
   opacity?: number | null | undefined;
+  /** Where the object was born: drawn on the canvas, or imported from GeoJSON. Provenance, not editability: it does not change when the object is edited. */
+  origin?: string | null | undefined;
   position?: number | null | undefined;
   stroke?: string | null | undefined;
   strokeType?: string | null | undefined;
@@ -312,6 +322,8 @@ export type Components_Component_Update_Column =
   /** column name */
   | 'createdBy'
   /** column name */
+  | 'datasetId'
+  /** column name */
   | 'fill'
   /** column name */
   | 'fillType'
@@ -327,6 +339,8 @@ export type Components_Component_Update_Column =
   | 'metadata'
   /** column name */
   | 'opacity'
+  /** column name */
+  | 'origin'
   /** column name */
   | 'position'
   /** column name */
@@ -541,6 +555,8 @@ export type Meta_PropertyType_Enum =
   | 'email'
   | 'image'
   | 'integer'
+  /** any finite number, decimals allowed; integer stays whole-number only */
+  | 'number'
   | 'text';
 
 /** Boolean expression to compare columns of type "meta_propertyType_enum". All fields are combined with logical 'AND'. */
@@ -775,18 +791,6 @@ export type Timestamptz_Comparison_Exp = {
   _nin?: Array<string> | null | undefined;
 };
 
-/** input type for inserting data into table "users.user" */
-export type Users_User_Insert_Input = {
-  createdAt?: string | null | undefined;
-  email?: string | null | undefined;
-  firstName?: string | null | undefined;
-  id?: string | null | undefined;
-  isActive?: boolean | null | undefined;
-  lastName?: string | null | undefined;
-  nickname?: string | null | undefined;
-  planId?: string | null | undefined;
-};
-
 /** Boolean expression to compare columns of type "uuid". All fields are combined with logical 'AND'. */
 export type Uuid_Comparison_Exp = {
   _eq?: string | null | undefined;
@@ -828,13 +832,6 @@ export type InsertBulkComponentsMutationVariables = Exact<{
 
 
 export type InsertBulkComponentsMutation = { insert_components_component: { affected_rows: number, returning: Array<{ baseId: string, componentType: string, id: string }> } | null };
-
-export type InsertUserMutationVariables = Exact<{
-  object?: Users_User_Insert_Input;
-}>;
-
-
-export type InsertUserMutation = { user: { id: string, firstName: string | null } | null };
 
 export type CreateBaseMutationVariables = Exact<{
   object?: Bases_Base_Insert_Input;
@@ -1017,7 +1014,6 @@ export const UpdateComponentInfoDocument = {"kind":"Document","definitions":[{"k
 export const InsertComponentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertComponent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"object"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"components_component_insert_input"}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"component"},"name":{"kind":"Name","value":"insert_components_component_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"object"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"componentType"}}]}}]}}]} as unknown as DocumentNode<InsertComponentMutation, InsertComponentMutationVariables>;
 export const DeleteComponentByIdDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteComponentById"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_components_component_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"baseId"}}]}}]}}]} as unknown as DocumentNode<DeleteComponentByIdMutation, DeleteComponentByIdMutationVariables>;
 export const InsertBulkComponentsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertBulkComponents"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objects"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"components_component_insert_input"}}}}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"insert_components_component"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"objects"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objects"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}},{"kind":"Field","name":{"kind":"Name","value":"returning"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"componentType"}},{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]}}]} as unknown as DocumentNode<InsertBulkComponentsMutation, InsertBulkComponentsMutationVariables>;
-export const InsertUserDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertUser"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"object"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"users_user_insert_input"}}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"user"},"name":{"kind":"Name","value":"insert_users_user_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"object"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"firstName"}}]}}]}}]} as unknown as DocumentNode<InsertUserMutation, InsertUserMutationVariables>;
 export const CreateBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"createBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"object"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"bases_base_insert_input"}}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"base"},"name":{"kind":"Name","value":"insert_bases_base_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"object"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}}]}}]} as unknown as DocumentNode<CreateBaseMutation, CreateBaseMutationVariables>;
 export const DeleteComponentsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteComponents"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"_in"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"deleteComponents"},"name":{"kind":"Name","value":"delete_components_component"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"id"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_in"},"value":{"kind":"Variable","name":{"kind":"Name","value":"_in"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<DeleteComponentsMutation, DeleteComponentsMutationVariables>;
 export const UpdateBaseVisibilityDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"updateBaseVisibility"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"update_bases_base_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"pk_columns"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"_set"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"isPublic"},"value":{"kind":"BooleanValue","value":true}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"isPublic"}}]}}]}}]} as unknown as DocumentNode<UpdateBaseVisibilityMutation, UpdateBaseVisibilityMutationVariables>;

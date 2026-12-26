@@ -574,6 +574,15 @@ const MenuDrawer = (): ReactElement => {
                                     </button>
                                     <button
                                         className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                            hover:bg-sidebar rounded cursor-pointer
+                                            transition-colors ease-in-out duration-150"
+                                        style={{ width: 'calc(100% - 8px)' }}
+                                        onClick={handleImportJson}
+                                    >
+                                        <span>Import GeoJSON</span>
+                                    </button>
+                                    <button
+                                        className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
                                             rounded transition-colors ease-in-out duration-150
                                             disabled:opacity-50 disabled:cursor-default"
                                         style={{ width: 'calc(100% - 8px)' }}

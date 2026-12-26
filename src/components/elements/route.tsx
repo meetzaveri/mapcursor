@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { useBaseContext } from '../../views/Base/baseContext'
 
 import RouteFactory from '../../factory/route'
+import { canEditVertices } from '../../utils/geometry'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
 import { applyStrokeDashes } from '../../utils/strokeDashes'
 import {
@@ -83,18 +84,20 @@ function Route(props: ElementProps): ReactElement {
 
             two.update()
 
-            vertexHandles = attachVertexHandles({
-                two,
-                group,
-                path,
-                componentId: props.id,
-                zuiRef,
-                persistRef,
-                idRef,
-                groupRef,
-                pathRef: shapeRef,
-            })
-            handlesRef.current = vertexHandles.handles
+            if (canEditVertices(props)) {
+                vertexHandles = attachVertexHandles({
+                    two,
+                    group,
+                    path,
+                    componentId: props.id,
+                    zuiRef,
+                    persistRef,
+                    idRef,
+                    groupRef,
+                    pathRef: shapeRef,
+                })
+                handlesRef.current = vertexHandles.handles
+            }
 
             const groupEl = document.getElementById(group.id)
             if (groupEl) {

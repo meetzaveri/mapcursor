@@ -3,6 +3,12 @@ import type { ReactElement } from 'react'
 import { useBaseContext } from '../../views/Base/baseContext'
 
 import AreaFactory from '../../factory/area'
+import { applyEvenOddFill } from '../../factory/ringPath'
+import {
+    canEditVertices,
+    isMultiRing,
+    readGeometry,
+} from '../../utils/geometry'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
 import { applyStrokeDashes } from '../../utils/strokeDashes'
 import {
@@ -62,6 +68,7 @@ function Area(props: ElementProps): ReactElement {
         })
         const { group, path } = elementFactory.createElement()
         group.elementData = { ...props.itemData, ...props }
+        const multiRing = isMultiRing(readGeometry(props))
 
         if (props.parentGroup) {
             const parentGroup = props.parentGroup
@@ -69,6 +76,7 @@ function Area(props: ElementProps): ReactElement {
             path.translation.y = props.properties.y
             parentGroup.add(path)
             two.update()
+            if (multiRing) applyEvenOddFill(path)
         } else {
             groupRef.current = group
             shapeRef.current = path
@@ -82,19 +90,22 @@ function Area(props: ElementProps): ReactElement {
             applyStrokeDashes(path, props.strokeType, initialScale ?? 1)
 
             two.update()
+            if (multiRing) applyEvenOddFill(path)
 
-            vertexHandles = attachVertexHandles({
-                two,
-                group,
-                path,
-                componentId: props.id,
-                zuiRef,
-                persistRef,
-                idRef,
-                groupRef,
-                pathRef: shapeRef,
-            })
-            handlesRef.current = vertexHandles.handles
+            if (canEditVertices(props)) {
+                vertexHandles = attachVertexHandles({
+                    two,
+                    group,
+                    path,
+                    componentId: props.id,
+                    zuiRef,
+                    persistRef,
+                    idRef,
+                    groupRef,
+                    pathRef: shapeRef,
+                })
+                handlesRef.current = vertexHandles.handles
+            }
 
             const groupEl = document.getElementById(group.id)
             if (groupEl) {

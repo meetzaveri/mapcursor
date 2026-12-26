@@ -30,6 +30,16 @@ export function validateMetaValue(
     raw: unknown
 ): MetaValueResult {
     switch (type) {
+        case 'number': {
+            const n =
+                typeof raw === 'string' && raw.trim() !== ''
+                    ? Number(raw.trim())
+                    : raw
+            if (typeof n !== 'number' || !Number.isFinite(n)) {
+                return fail('Enter a number.')
+            }
+            return { ok: true, value: n }
+        }
         case 'integer': {
             const n =
                 typeof raw === 'string' && raw.trim() !== ''

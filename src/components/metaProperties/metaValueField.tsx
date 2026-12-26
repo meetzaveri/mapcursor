@@ -7,6 +7,7 @@ import {
 } from '../../utils/imageFile'
 import { isImageAssetRef } from '../../types/asset'
 import type { ImageAssetRef } from '../../types/asset'
+import { isNumericMetaType } from '../../types/metaProperty'
 import type { MetaPropertyType } from '../../types/metaProperty'
 import MetaValueView from './metaValueView'
 
@@ -24,6 +25,7 @@ export const META_INPUT_CLASS = `w-full px-2 text-xs bg-card-bg text-ink
 
 const PLACEHOLDER: Record<Exclude<MetaPropertyType, 'image'>, string> = {
     text: 'e.g. Open 9am–6pm',
+    number: 'e.g. 812.5',
     integer: 'e.g. 42',
     email: 'name@example.com',
     date: 'YYYY-MM-DD',
@@ -121,14 +123,20 @@ export default function MetaValueField({
     return (
         <input
             type={type === 'date' ? 'date' : type === 'email' ? 'email' : 'text'}
-            inputMode={type === 'integer' ? 'numeric' : undefined}
+            inputMode={
+                type === 'integer'
+                    ? 'numeric'
+                    : type === 'number'
+                      ? 'decimal'
+                      : undefined
+            }
             value={text}
             onChange={(e): void => onChange(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={PLACEHOLDER[type]}
             autoFocus={autoFocus}
             disabled={disabled}
-            className={`${META_INPUT_CLASS} h-8 ${type === 'integer' ? 'font-mono' : ''}`}
+            className={`${META_INPUT_CLASS} h-8 ${isNumericMetaType(type) ? 'font-mono' : ''}`}
         />
     )
 }

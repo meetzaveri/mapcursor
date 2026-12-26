@@ -14,6 +14,10 @@ export type SurfaceGeometry =
     | { type: 'Point'; coordinates: SurfacePosition }
     | { type: 'LineString'; coordinates: SurfacePosition[] }
     | { type: 'Polygon'; coordinates: SurfacePosition[][] }
+    | { type: 'MultiLineString'; coordinates: SurfacePosition[][] }
+    | { type: 'MultiPolygon'; coordinates: SurfacePosition[][][] }
+
+export type ComponentOrigin = 'drawn' | 'geojson'
 
 export interface ComponentMetadata {
     geometry: SurfaceGeometry
@@ -24,6 +28,8 @@ export interface ComponentRecord {
     id: string
     componentType: string
     objectClass?: 'shape' | 'geo'
+    origin?: ComponentOrigin | null
+    datasetId?: string | null
     zoomResistant?: boolean | null
     x: number
     y: number

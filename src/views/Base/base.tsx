@@ -107,8 +107,10 @@ import ImportBaseModal from '../../components/modals/ImportBaseModal'
 import {
     excludeImages,
     openBaseFilePicker,
-    parseImportedBase,
+    parseImportedBaseValue,
 } from '../../utils/importBase'
+import { isGeoJson } from '../../utils/geojson/parseGeoJson'
+import { useGeoJsonImport } from '../../hooks/useGeoJsonImport'
 import { restoreImageAssets } from '../../utils/assetStore'
 import { useMetaProperties } from '../../hooks/useMetaProperties'
 import type { UseMetaPropertiesApi } from '../../hooks/useMetaProperties'
@@ -799,11 +801,50 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         [baseId]
     )
 
+    const rejectIfWontFit = useCallback(
+        (projected: ComponentStore): boolean => {
+            if (draftFitsForStore(projected)) return false
+            setImportError(
+                "This canvas is too large to fit in this browser's local storage. " +
+                    'Browsers store canvas text at roughly twice its file size and ' +
+                    'cap local storage near 5 MB, so very large canvases can’t be ' +
+                    'saved locally. Try a smaller one, or split it across canvases.'
+            )
+            return true
+        },
+        []
+    )
+
+    const {
+        summary: geoJsonSummary,
+        prepare: prepareGeoJson,
+        add: addGeoJson,
+        reset: resetGeoJson,
+    } = useGeoJsonImport({
+        baseId,
+        storeRef: stateRefForComponentStore,
+        zuiRef: zuiInBaseRef,
+        readAnchor: readMapAnchor,
+        setMapAnchor,
+        rememberLocalBaseId,
+        mergeImportedBase,
+        rejectIfWontFit,
+    })
+
     const beginBaseImport = useCallback(async (): Promise<void> => {
         const text = await openBaseFilePicker()
         if (text == null) return
+        resetGeoJson()
+        pendingImportRef.current = null
+        setImportError(null)
         try {
-            const raw = parseImportedBase(text)
+            const value: unknown = JSON.parse(text)
+            if (isGeoJson(value)) {
+                prepareGeoJson(value)
+                setShowImportChooser(true)
+                return
+            }
+            const raw = parseImportedBaseValue(value)
             const parsed = isPersistedRef.current ? excludeImages(raw) : raw
             if (Object.keys(parsed.components).length === 0) {
                 pendingImportRef.current = null
@@ -823,21 +864,16 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             )
         }
         setShowImportChooser(true)
-    }, [])
+    }, [prepareGeoJson, resetGeoJson])
 
-    const rejectIfWontFit = useCallback(
-        (projected: ComponentStore): boolean => {
-            if (draftFitsForStore(projected)) return false
-            setImportError(
-                "This canvas is too large to fit in this browser's local storage. " +
-                    'Browsers store canvas text at roughly twice its file size and ' +
-                    'cap local storage near 5 MB, so very large canvases can’t be ' +
-                    'saved locally. Try a smaller one, or split it across canvases.'
-            )
-            return true
-        },
-        []
-    )
+    const handleGeoJsonAdd = useCallback(() => {
+        addGeoJson(() => setShowImportChooser(false))
+            .catch((e) => {
+                console.error('[import] GeoJSON add failed', e)
+                setImportError('Could not add this GeoJSON to the map.')
+                setShowImportChooser(true)
+            })
+    }, [addGeoJson])
 
     const handleImportOpenAsNew = useCallback(() => {
         const parsed = pendingImportRef.current
@@ -874,8 +910,9 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     const handleImportChooserClose = useCallback(() => {
         setShowImportChooser(false)
         pendingImportRef.current = null
+        resetGeoJson()
         setImportError(null)
-    }, [])
+    }, [resetGeoJson])
 
     useEffect(() => {
         clearDrawModesFromStorage()
@@ -2615,6 +2652,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 excludedImages={pendingImportRef.current?.excludedImages}
                 onOpenAsNew={handleImportOpenAsNew}
                 onMerge={handleImportMerge}
+                geoJson={geoJsonSummary}
+                onAddGeoJson={handleGeoJsonAdd}
             />
             <Toast
                 open={canvasNotice !== null}

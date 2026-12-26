@@ -7,6 +7,7 @@ export type MetaPropertyType = Meta_PropertyType_Enum
 
 export const META_PROPERTY_TYPES: readonly MetaPropertyType[] = [
     'text',
+    'number',
     'integer',
     'date',
     'email',
@@ -15,10 +16,15 @@ export const META_PROPERTY_TYPES: readonly MetaPropertyType[] = [
 
 export const META_PROPERTY_TYPE_LABELS: Record<MetaPropertyType, string> = {
     text: 'Text',
-    integer: 'Number',
+    number: 'Number',
+    integer: 'Whole number',
     date: 'Date',
     email: 'Email',
     image: 'Image',
+}
+
+export function isNumericMetaType(type: MetaPropertyType): boolean {
+    return type === 'number' || type === 'integer'
 }
 
 export function isMetaPropertyType(

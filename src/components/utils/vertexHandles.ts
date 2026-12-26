@@ -7,11 +7,15 @@ import { scheduleRender } from '../../utils/renderScheduler'
 import { areaFillFor } from '../../utils/areaFill'
 import {
     geometryPositions,
+    geometryRings,
+    isImported,
+    isMultiRing,
     lineGeometry,
     polygonGeometry,
     readGeometry,
     setGeometry,
 } from '../../utils/geometry'
+import { rewriteRingPath } from '../../factory/ringPath'
 import type { ComponentMetadata } from '../../types/base'
 import {
     selectionHandleRadiusPx,
@@ -181,9 +185,14 @@ export function attachVertexHandles({
                     const grp = groupRef.current
                     const pth = pathRef.current
                     if (!grp || !pth) return
+                    // Every point is rewritten here, not just the dragged
+                    // one: rounding would snap all of an imported shape.
+                    const snap = isImported(grp.elementData)
+                        ? (v: number): number => v
+                        : Math.round
                     const points = pth.vertices.map((vx: ShapeLike) => ({
-                        x: Math.round(grp.translation.x + vx.x),
-                        y: Math.round(grp.translation.y + vx.y),
+                        x: snap(grp.translation.x + vx.x),
+                        y: snap(grp.translation.y + vx.y),
                     }))
                     const geometry =
                         readGeometry(grp.elementData)?.type === 'Polygon'
@@ -239,7 +248,20 @@ export function applyRevertedVertices(
     metadata: ComponentMetadata | null | undefined
 ): void {
     if (!group || !path) return
-    const positions = geometryPositions(readGeometry({ metadata }))
+    const geometry = readGeometry({ metadata })
+    if (isMultiRing(geometry)) {
+        rewriteRingPath(
+            path,
+            geometryRings(geometry),
+            group.translation.x,
+            group.translation.y,
+            group.elementData?.componentType === 'area'
+        )
+        repaintAreaFill(two, group, path)
+        two.update()
+        return
+    }
+    const positions = geometryPositions(geometry)
     if (positions.length === 0) return
     path.vertices.forEach((vx: ShapeLike, i: number) => {
         const v = positions[i]

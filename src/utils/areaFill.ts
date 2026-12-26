@@ -1,6 +1,7 @@
 import { strokeToAreaFill } from './misc'
 import { geometryPositions, readGeometry } from './geometry'
 import type { GeometrySource } from './geometry'
+import type { SurfaceGeometry, SurfacePosition } from '../types/base'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TwoLike = any
@@ -30,9 +31,24 @@ export function areaFillTypeToDb(value: unknown): AreaFillType | null {
 export function areaHatchStep(
     source: GeometrySource | null | undefined
 ): number {
-    const area = Math.abs(shoelaceArea(geometryPositions(readGeometry(source))))
+    const area = geometryArea(readGeometry(source))
     if (!(area > 0) || !Number.isFinite(area)) return FALLBACK_STEP
     return Math.round(Math.log2(Math.sqrt(area) / HATCH_LINES_ACROSS))
+}
+
+function polygonArea(rings: readonly SurfacePosition[][]): number {
+    const [outer, ...holes] = rings
+    if (!outer) return 0
+    const hollow = holes.reduce((sum, h) => sum + Math.abs(shoelaceArea(h)), 0)
+    return Math.max(0, Math.abs(shoelaceArea(outer)) - hollow)
+}
+
+function geometryArea(geometry: SurfaceGeometry | null): number {
+    if (geometry?.type === 'Polygon') return polygonArea(geometry.coordinates)
+    if (geometry?.type === 'MultiPolygon') {
+        return geometry.coordinates.reduce((s, p) => s + polygonArea(p), 0)
+    }
+    return Math.abs(shoelaceArea(geometryPositions(geometry)))
 }
 
 function shoelaceArea(ring: readonly (readonly number[])[]): number {
