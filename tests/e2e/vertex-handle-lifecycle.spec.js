@@ -8,6 +8,7 @@ import {
 } from './helpers/index.js'
 
 const handles = (page) => page.locator('.is-vertex-handle')
+const outline = (page) => page.locator('.mc-selection-outline')
 
 const centreOf = async (locator) => {
     const r = await locator.boundingBox()
@@ -46,6 +47,10 @@ test('vertex handles exist only while selected and follow edits', async ({
     await page.waitForTimeout(400)
     const after = await handles(page).first().boundingBox()
     expect(Math.abs(after.width - before.width)).toBeLessThan(1)
+    const outlineWidthPx = await outline(page).evaluate(
+        (el) => Number(el.getAttribute('stroke-width')) * el.getScreenCTM().a
+    )
+    expect(outlineWidthPx).toBeCloseTo(2, 1)
 
     const [grab] = await vertexCentres(page)
     await page.mouse.move(grab.x, grab.y)
@@ -55,10 +60,16 @@ test('vertex handles exist only while selected and follow edits', async ({
     await page.waitForTimeout(300)
     const [dragged] = await vertexCentres(page)
     expectNear(dragged, { x: grab.x + 40, y: grab.y + 50 })
+    const outlineStart = await outline(page).evaluate((el) => {
+        const p = el.getPointAtLength(0).matrixTransform(el.getScreenCTM())
+        return { x: p.x, y: p.y }
+    })
+    expectNear(outlineStart, dragged)
     expectNear(await centreOf(handles(page).first()), dragged)
 
     await page.mouse.click(empty.x, empty.y)
     await expect(handles(page)).toHaveCount(0)
+    await expect(outline(page)).toHaveCount(0)
     await triggerUndoKeyboard(page)
     await page.waitForTimeout(300)
     const [reverted] = await vertexCentres(page)

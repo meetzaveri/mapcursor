@@ -9,6 +9,8 @@ import {
 } from '../../utils/geojson/serializeGeoJson'
 import { generateUUID } from '../../utils/misc'
 import { describeJsonError } from './jsonError'
+import { useEditorAnalytics } from './useEditorAnalytics'
+import type { EditSource } from './useEditorAnalytics'
 
 export const APPLY_DELAY_MS = 700
 const MAP_SYNC_DELAY_MS = 250
@@ -23,7 +25,8 @@ export interface GeoJsonEditorState {
     status: EditorStatus
     error: string | null
     featureCount: number
-    onChange: (next: string) => void
+    onChange: (next: string, via: EditSource) => void
+    onFocus: () => void
     discardEdits: () => void
     undo: () => void
     redo: () => void
@@ -56,6 +59,7 @@ export function useGeoJsonEditor(
         bucketLogRef,
     } = useBaseContext()
 
+    const trackOncePerOpen = useEditorAnalytics(open)
     const [text, setText] = useState('')
     const [status, setStatus] = useState<EditorStatus>('synced')
     const [error, setError] = useState<string | null>(null)
@@ -141,6 +145,7 @@ export function useGeoJsonEditor(
         } catch (e) {
             setStatus('error')
             setError(describeJsonError(e, source))
+            trackOncePerOpen('geojson_apply_failed', { reason: 'syntax' })
             return
         }
         const ctx = latest.current
@@ -161,22 +166,27 @@ export function useGeoJsonEditor(
         if (!result.ok) {
             setStatus('error')
             setError(result.error)
+            trackOncePerOpen('geojson_apply_failed', { reason: 'invalid' })
             return
         }
         dirtyRef.current = false
         setError(null)
         setStatus('synced')
         ctx.commitBatch(result.change.entries)
+        if (result.change.entries.length > 0) {
+            trackOncePerOpen('geojson_applied')
+        }
         if (
             result.change.entries.length === 0 &&
             !sameJson(source, mapTextRef.current)
         ) {
             writeText(mapTextRef.current)
         }
-    }, [writeText])
+    }, [writeText, trackOncePerOpen])
 
     const onChange = useCallback(
-        (next: string): void => {
+        (next: string, via: EditSource): void => {
+            trackOncePerOpen('geojson_edited', { via })
             textRef.current = next
             setText(next)
             dirtyRef.current = true
@@ -187,7 +197,12 @@ export function useGeoJsonEditor(
                 APPLY_DELAY_MS
             )
         },
-        [apply]
+        [apply, trackOncePerOpen]
+    )
+
+    const onFocus = useCallback(
+        (): void => trackOncePerOpen('geojson_editor_focused'),
+        [trackOncePerOpen]
     )
 
     const discardEdits = useCallback((): void => {
@@ -255,6 +270,7 @@ export function useGeoJsonEditor(
         error,
         featureCount,
         onChange,
+        onFocus,
         discardEdits,
         undo,
         redo,

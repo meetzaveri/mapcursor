@@ -29,7 +29,6 @@ import {
 import LegendPanel from '../../components/legend/legendPanel'
 import MetaPropertiesPanel from '../../components/metaProperties/metaPropertiesPanel'
 import MobileSideActions from '../../components/sidebar/mobileSideActions'
-import PresetChips from '../../components/legend/presetChips'
 import {
     useLegendPresets,
     writeLegendPresetsLocal,
@@ -2692,7 +2691,6 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                             </button>
                         )}
                     <ElementPropertiesToolbar />
-                    <PresetChips />
                     <ChromeReveal shown={mapFirstPaint} order={4}>
                         <LegendPanel />
                     </ChromeReveal>

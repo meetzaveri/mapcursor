@@ -75,7 +75,8 @@ import SelectionController, {
     SELECTION_PADDING,
 } from './canvas/selectionController'
 import { updateX1Y1Vertices, updateX2Y2Vertices } from './utils/updateVertices'
-import { HIT_BAND_PX, VERTEX_PATH_TYPES } from './components/utils/vertexHandles'
+import { VERTEX_PATH_TYPES } from './components/utils/vertexHandles'
+import { HIT_BAND_PX } from './components/utils/vertexHitBand'
 import { armedPresetPatch, readArmedPreset } from './utils/armedLegendPreset'
 import { applyPresetToElement } from './utils/applyLegendPreset'
 import { isLegendPresetType } from './types/legend'

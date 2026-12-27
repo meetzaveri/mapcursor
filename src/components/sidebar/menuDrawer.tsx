@@ -6,6 +6,7 @@ import routes from '../../routes'
 import { useBaseContext } from '../../views/Base/baseContext'
 import { downloadViewportAsImage } from '../../utils/exportViewport'
 import { exportBaseAsJson } from '../../utils/exportBase'
+import { trackEvent } from '../../utils/analytics'
 import Modal from '../common/modal'
 import Button from '../common/button'
 import ShortcutsModal from './shortcutsModal'
@@ -169,6 +170,7 @@ const MenuDrawer = (): ReactElement => {
         goToPlace,
         legendPresets,
         meta,
+        geoJsonEditorOpen,
         setGeoJsonEditorOpen,
         showCanvasNotice,
     } = useBaseContext()
@@ -284,6 +286,7 @@ const MenuDrawer = (): ReactElement => {
 
     const handleOpenGeoJsonEditor = (): void => {
         setShowMenu(false)
+        if (!geoJsonEditorOpen) trackEvent('geojson_editor_opened')
         setGeoJsonEditorOpen(true)
     }
 

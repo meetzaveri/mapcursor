@@ -25,11 +25,6 @@ const AREA_B = [
     { x: 600, y: 200 },
     { x: 600, y: 320 },
 ]
-const AREA_C = [
-    { x: 240, y: 470 },
-    { x: 380, y: 470 },
-    { x: 380, y: 560 },
-]
 const ROUTE = [
     { x: 250, y: 420 },
     { x: 400, y: 460 },
@@ -96,13 +91,6 @@ async function selectAt(page, x, y) {
     await page.waitForTimeout(200)
 }
 
-async function pickChip(page, label) {
-    const row = page.locator('#mc-preset-chips')
-    await row.waitFor({ state: 'visible', timeout: 10_000 })
-    await row.getByRole('button', { name: label, exact: true }).click()
-    await page.waitForTimeout(200)
-}
-
 async function clickRowAction(page, action, presetName) {
     const button = page.getByRole('button', {
         name: `${action} ${presetName}`,
@@ -166,7 +154,7 @@ test.describe('legend presets', () => {
         await createPreset(page, { name: 'Residential cluster', colour: RED })
 
         await selectAt(page, box.x + 330, box.y + 250)
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
 
         const [area] = await readAreas(page)
         expect(area.stroke).toBe(RED)
@@ -185,9 +173,9 @@ test.describe('legend presets', () => {
         await createPreset(page, { name: 'Residential cluster', colour: RED })
 
         await selectAt(page, box.x + 330, box.y + 250)
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
         await selectAt(page, box.x + 550, box.y + 250)
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
 
         expect((await readAreas(page)).every((a) => a.stroke === RED)).toBe(
             true
@@ -227,9 +215,9 @@ test.describe('legend presets', () => {
 
         await createPreset(page, { name: 'Residential cluster', colour: RED })
         await selectAt(page, box.x + 330, box.y + 250)
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
         await selectAt(page, box.x + 550, box.y + 250)
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
 
         await selectAt(page, box.x + 330, box.y + 250)
         await page.waitForSelector('#floating-toolbar [data-section="stroke"]')
@@ -259,7 +247,7 @@ test.describe('legend presets', () => {
         await selectAt(page, box.x + 330, box.y + 250)
 
         const before = (await readAreas(page))[0]
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
         expect((await readAreas(page))[0].boundTo).not.toBeNull()
 
         await triggerUndoKeyboard(page)
@@ -284,7 +272,7 @@ test.describe('legend presets', () => {
 
         await createPreset(page, { name: 'Residential cluster', colour: RED })
         await selectAt(page, box.x + 330, box.y + 250)
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
 
         await clickRowAction(page, 'Delete', 'Residential cluster')
 
@@ -318,111 +306,14 @@ test.describe('legend presets', () => {
             'Styling: Route'
         )
 
-        const row = page.locator('#mc-preset-chips')
-        await row.waitFor({ state: 'visible', timeout: 10_000 })
+        const row = page.locator('li[data-preset-id]', {
+            hasText: 'Residential cluster',
+        })
+        await row.hover()
         await expect(
-            row.getByRole('button', { name: 'Residential cluster' })
-        ).toHaveCount(0)
-        await expect(row.getByRole('button', { name: 'None' })).toHaveCount(1)
-    })
-
-    test('selecting a preset-able tool opens the drawer; other tools do not', async ({
-        page,
-    }) => {
-        await setupLocalBase(page)
-        await createPreset(page, { name: 'Residential cluster', colour: RED })
-
-        const row = page.locator('#mc-preset-chips')
-        await expect(row).toHaveCount(0)
-
-        for (const tool of ['Point', 'Area', 'Route', 'Radius Map']) {
-            await clickToolbarButton(page, tool)
-            await expect(row).toBeVisible({ timeout: 10_000 })
-        }
-
-        await clickToolbarButton(page, 'Pencil')
-        await expect(row).toHaveCount(0)
-    })
-
-    test('the drawer offers only the presets for the armed tool', async ({
-        page,
-    }) => {
-        await setupLocalBase(page)
-        await createPreset(page, { name: 'Residential cluster', colour: RED })
-
-        await clickToolbarButton(page, 'Area')
-        const row = page.locator('#mc-preset-chips')
-        await expect(
-            row.getByRole('button', { name: 'Residential cluster' })
-        ).toHaveCount(1)
-
-        await clickToolbarButton(page, 'Route')
-        await expect(
-            row.getByRole('button', { name: 'Residential cluster' })
-        ).toHaveCount(0)
-        await expect(row).toContainText('No presets for this yet')
-    })
-
-    test('a preset armed on the tool styles and captions the next mark drawn', async ({
-        page,
-    }) => {
-        await setupLocalBase(page)
-        const box = await getCanvasBox(page)
-        await createPreset(page, { name: 'Residential cluster', colour: RED })
-
-        await clickToolbarButton(page, 'Area')
-        await pickChip(page, 'Residential cluster')
-
-        await drawArea(page, at(box, AREA_A))
-
-        const [area] = await readAreas(page)
-        expect(area.stroke).toBe(RED)
-        expect(area.paintedStroke).toBe(RED)
-        expect(area.boundTo).not.toBeNull()
-    })
-
-    test('an armed preset is sticky across draws until set back to None', async ({
-        page,
-    }) => {
-        await setupLocalBase(page)
-        const box = await getCanvasBox(page)
-        await createPreset(page, { name: 'Residential cluster', colour: RED })
-
-        await clickToolbarButton(page, 'Area')
-        await pickChip(page, 'Residential cluster')
-        await drawArea(page, at(box, AREA_A))
-
-        await clickToolbarButton(page, 'Area')
-        await drawArea(page, at(box, AREA_B))
-        expect((await readAreas(page)).every((a) => a.boundTo !== null)).toBe(
-            true
-        )
-
-        await clickToolbarButton(page, 'Area')
-        await pickChip(page, 'None')
-        await drawArea(page, at(box, AREA_C))
-
-        const areas = await readAreas(page)
-        expect(areas.length).toBe(3)
-        expect(areas.filter((a) => a.boundTo === null).length).toBe(1)
-    })
-
-    test('deleting a preset disarms it, so the next mark is not bound to a ghost', async ({
-        page,
-    }) => {
-        await setupLocalBase(page)
-        const box = await getCanvasBox(page)
-        await createPreset(page, { name: 'Residential cluster', colour: RED })
-
-        await clickToolbarButton(page, 'Area')
-        await pickChip(page, 'Residential cluster')
-
-        await clickRowAction(page, 'Delete', 'Residential cluster')
-        await page.waitForTimeout(300)
-
-        await clickToolbarButton(page, 'Area')
-        await drawArea(page, at(box, AREA_A))
-        expect((await readAreas(page))[0].boundTo).toBeNull()
+            row.getByRole('button', { name: 'Edit Residential cluster' })
+        ).toBeVisible()
+        await expect(row.getByRole('button', { name: /^Apply/ })).toHaveCount(0)
     })
 
     test('the legend survives a reload', async ({ page }) => {
@@ -432,7 +323,7 @@ test.describe('legend presets', () => {
 
         await createPreset(page, { name: 'Residential cluster', colour: RED })
         await selectAt(page, box.x + 330, box.y + 250)
-        await pickChip(page, 'Residential cluster')
+        await clickRowAction(page, 'Apply', 'Residential cluster')
 
         await page.reload()
         await page.waitForSelector('#main-two-root svg', { timeout: 15_000 })

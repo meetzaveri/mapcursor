@@ -29,10 +29,14 @@ Asserted by `map-circle.spec.js` ("rings its resize handles in the shared handle
 indigo") and `geo-move-paste-select.spec.js`, which imports
 `SELECTION_HANDLE_FILL` rather than hardcoding it.
 
-**Vertex handles exist only while their shape is selected.** `setVisible` in
-`vertexHandles.ts` builds two circles per vertex and removes them on deselect.
-Imported polygons have hundreds of vertices, and every scene node is paid for on
-each zoom. The transparent hit band is per shape and always there. Multi-part
+**Vertex dots and the selection outline live in their own layer on top of the scene**
+(`vertexHandleLayer.ts`), only while their shape is selected. Every dot costs a
+DOM write per zoom tick, so only dots that do not overlap and are near the
+viewport exist; the set is recomputed when the zoom crosses a step or the camera
+settles, never per tick. Not every vertex has a dot, so never read vertices from
+the DOM. The layer mirrors the shape's transform attribute to keep up with the
+move-drag fast path. The transparent hit band (`vertexHitBand.ts`) stays in the
+shape's group and is always there. Multi-part
 shapes and holes use the same handles: read their anchors with
 `positionAnchors` (it skips the Z anchors) and write back with
 `replacePositions`, which keeps the geometry type, parts and holes.

@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 import { GEOJSON_EDITOR_ID } from '../../utils/canvasChrome'
 import { RIGHT_MARGIN } from '../../hooks/useTopRightOffset'
 import { LEGEND_PANEL_TOP } from '../legend/legendPanel'
+import { editSourceOf } from './useEditorAnalytics'
 import { useGeoJsonEditor } from './useGeoJsonEditor'
 import type { EditorStatus } from './useGeoJsonEditor'
 
@@ -105,7 +106,13 @@ export default function GeoJsonEditorPane({
                     aria-busy={editor.busy !== null}
                     aria-label="GeoJSON"
                     value={editor.text}
-                    onChange={(e): void => editor.onChange(e.target.value)}
+                    onFocus={editor.onFocus}
+                    onChange={(e): void =>
+                        editor.onChange(
+                            e.target.value,
+                            editSourceOf(e.nativeEvent)
+                        )
+                    }
                     onKeyDown={(e): void => {
                         const action = historyKeyAction(e)
                         if (!action) return

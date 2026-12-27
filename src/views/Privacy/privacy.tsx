@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react'
 import PageNav from '../../components/common/pageNav'
 
-const LAST_UPDATED = 'November 8, 2026'
+const LAST_UPDATED = 'December 27, 2026'
 
 const Section: React.FC<{ title: string; children: ReactNode }> = ({
     title,
@@ -277,10 +277,14 @@ const PrivacyPage: React.FC = () => {
                         We also record a few named events so we can see where
                         people get stuck: that the start-location prompt was
                         shown and how it was answered, which drawing tool was
-                        picked, that a first element was drawn, and that a
-                        canvas was shared or opened. These carry the name of a
-                        tool and a count of elements — never what you drew,
-                        typed, or searched for, and never where your map is.
+                        picked, that a first element was drawn, that a canvas
+                        was shared or opened, and that the GeoJSON editor was
+                        opened, clicked into or edited, and whether the edit
+                        worked. These carry only basic details, such as the name
+                        of a tool, a count of elements, whether an edit was
+                        typed or pasted, the general kind of error, and the app
+                        version. They never carry what you drew, typed, pasted
+                        or searched for, and never where your map is.
                     </p>
                 </Section>
 

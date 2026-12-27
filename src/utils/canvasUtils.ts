@@ -216,6 +216,14 @@ export function resolveShapeFromPath(
             }
         }
 
+        const vertexOwner = item?.dataset?.vertexOwner
+        if (vertexOwner && shape == null) {
+            shape =
+                two.scene.children.find(
+                    (child: ShapeLike) => child.id === vertexOwner
+                ) ?? null
+        }
+
         if (
             item.tagName === 'g' &&
             classList?.value?.includes('dragger-picker') &&

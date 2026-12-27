@@ -179,7 +179,7 @@ async function select(page, id) {
     await page.mouse.click(p.x, p.y)
 }
 
-test('every shape shows the same vertex handles while selected', async ({
+test('every shape shows the same outline and handles while selected', async ({
     page,
 }) => {
     const ids = await importShapes(page)
@@ -189,6 +189,24 @@ test('every shape shows the same vertex handles while selected', async ({
         await select(page, ids[name])
         await expect(handles(page, ids[name])).toHaveCount(count)
         await expect(page.locator('.is-vertex-handle')).toHaveCount(count)
+        const outline = page.locator('.mc-selection-outline')
+        await expect(outline).toHaveCount(1)
+        const { d, shapeD, stroke, widthPx } = await outline.evaluate(
+            (el, id) => ({
+                d: el.getAttribute('d'),
+                shapeD: document
+                    .querySelector(`g[data-component-id="${id}"] path`)
+                    .getAttribute('d'),
+                stroke: el.getAttribute('stroke'),
+                widthPx:
+                    Number(el.getAttribute('stroke-width')) *
+                    el.getScreenCTM().a,
+            }),
+            ids[name]
+        )
+        expect(d).toBe(shapeD)
+        expect(stroke).toBe('#6965db')
+        expect(widthPx).toBeCloseTo(2, 1)
     }
 })
 

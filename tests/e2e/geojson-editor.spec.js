@@ -355,3 +355,60 @@ test.describe('GeoJSON editor', () => {
         expect(await overlaySeen(page)).toEqual([])
     })
 })
+
+test('the editor funnel is tracked once per open, without content', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        window.__tracked = []
+        window.umami = {
+            track: (name, data) => window.__tracked.push({ name, data }),
+        }
+    })
+    const tracked = () =>
+        page.evaluate(() =>
+            window.__tracked
+                .filter((e) => e.name.startsWith('geojson_'))
+                .map(({ name, data: { build, ...rest } }) => ({ name, ...rest }))
+        )
+    const replaceText = async (area, text) => {
+        await area.selectText()
+        await page.evaluate((value) => {
+            document.execCommand('insertText', false, value)
+        }, text)
+    }
+
+    await openWithSeed(page)
+    const { editor, area } = await openEditor(page)
+    expect(await tracked()).toEqual([{ name: 'geojson_editor_opened' }])
+
+    await area.click()
+    const original = await area.inputValue()
+    await replaceText(area, original.replace('"Gate"', '"Pier"'))
+    const applied = [
+        { name: 'geojson_editor_opened' },
+        { name: 'geojson_editor_focused' },
+        { name: 'geojson_edited', via: 'type' },
+        { name: 'geojson_applied' },
+    ]
+    await expect.poll(tracked).toEqual(applied)
+
+    await replaceText(area, '{ broken')
+    await expect(editor.getByRole('alert')).toBeVisible()
+    await replaceText(area, '{ still broken')
+    await page.waitForTimeout(1000)
+    const all = [...applied, { name: 'geojson_apply_failed', reason: 'syntax' }]
+    expect(await tracked()).toEqual(all)
+
+    await editor.getByText('Discard my edits').click()
+    await editor.getByLabel('Close GeoJSON editor').click()
+    const reopened = await openEditor(page)
+    await reopened.area.click()
+    await reopened.area.selectText()
+    await page.keyboard.press('ControlOrMeta+C')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ControlOrMeta+V')
+    await expect
+        .poll(async () => (await tracked()).slice(all.length))
+        .toContainEqual({ name: 'geojson_edited', via: 'paste' })
+})

@@ -153,7 +153,7 @@ function Route(props: ElementProps): ReactElement {
                 two,
                 groupRef.current,
                 shapeRef.current,
-                handlesRef.current?.handles ?? [],
+                handlesRef.current,
                 e.detail.metadata
             )
         }) as EventListener
