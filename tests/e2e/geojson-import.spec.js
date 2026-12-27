@@ -142,7 +142,11 @@ test.describe('GeoJSON import', () => {
         expect(anchor.lngLat[0]).toBeGreaterThan(68.9)
         expect(anchor.lngLat[0]).toBeLessThan(69.7)
 
-        const path = page.locator(`[data-component-id="${area.id}"] path`).first()
+        const path = page
+            .locator(
+                `[data-component-id="${area.id}"] path:not([pointer-events="stroke"])`
+            )
+            .first()
         await expect(path).toHaveAttribute('fill-rule', 'evenodd')
         const d = await path.getAttribute('d')
         expect(d.match(/M/g)).toHaveLength(3)

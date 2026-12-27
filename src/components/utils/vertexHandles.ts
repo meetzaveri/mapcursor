@@ -10,13 +10,16 @@ import {
     geometryRings,
     isImported,
     isMultiRing,
-    lineGeometry,
-    polygonGeometry,
     readGeometry,
+    replacePositions,
     setGeometry,
 } from '../../utils/geometry'
-import { rewriteRingPath } from '../../factory/ringPath'
-import type { ComponentMetadata } from '../../types/base'
+import {
+    moveAnchor,
+    positionAnchors,
+    rewriteRingPath,
+} from '../../factory/ringPath'
+import type { ComponentMetadata, SurfacePosition } from '../../types/base'
 import {
     selectionHandleRadiusPx,
     selectionHandleHitRadiusPx,
@@ -110,17 +113,20 @@ export function attachVertexHandles({
                         me.clientX,
                         me.clientY
                     )
-                    const vertex = pth.vertices[index]
+                    const vertex = positionAnchors(pth)[index]
                     if (!vertex) return
-                    vertex.x = surface.x - grp.translation.x
-                    vertex.y = surface.y - grp.translation.y
+                    moveAnchor(
+                        pth,
+                        vertex,
+                        surface.x - grp.translation.x,
+                        surface.y - grp.translation.y
+                    )
                     handle.translation.x = vertex.x
                     handle.translation.y = vertex.y
                     if (handle.hitHandle) {
                         handle.hitHandle.translation.x = vertex.x
                         handle.hitHandle.translation.y = vertex.y
                     }
-                    pth._flagVertices = true
                     two.update()
                 }
 
@@ -129,20 +135,20 @@ export function attachVertexHandles({
                     window.removeEventListener('mouseup', onUp)
                     const grp = groupRef.current
                     const pth = pathRef.current
-                    if (!grp || !pth) return
+                    const current = readGeometry(grp?.elementData)
+                    if (!grp || !pth || !current) return
                     // Every point is rewritten here, not just the dragged
                     // one: rounding would snap all of an imported shape.
                     const snap = isImported(grp.elementData)
                         ? (v: number): number => v
                         : Math.round
-                    const points = pth.vertices.map((vx: ShapeLike) => ({
-                        x: snap(grp.translation.x + vx.x),
-                        y: snap(grp.translation.y + vx.y),
-                    }))
-                    const geometry =
-                        readGeometry(grp.elementData)?.type === 'Polygon'
-                            ? polygonGeometry(points)
-                            : lineGeometry(points)
+                    const positions = positionAnchors(pth).map(
+                        (vx): SurfacePosition => [
+                            snap(grp.translation.x + vx.x),
+                            snap(grp.translation.y + vx.y),
+                        ]
+                    )
+                    const geometry = replacePositions(current, positions)
                     const patch = setGeometry(grp.elementData, geometry)
                     grp.elementData = { ...grp.elementData, ...patch }
                     repaintAreaFill(two, grp, pth)
@@ -161,7 +167,7 @@ export function attachVertexHandles({
     }
 
     const show = (): void => {
-        for (const v of path.vertices ?? []) {
+        for (const v of positionAnchors(path)) {
             handles.push(makeHandle(two, group, v.x, v.y))
         }
         detachHandleScale = attachHandleCounterScale(
@@ -290,20 +296,20 @@ export function applyRevertedVertices(
             group.translation.y,
             group.elementData?.componentType === 'area'
         )
-        repaintAreaFill(two, group, path)
-        two.update()
-        return
+    } else {
+        const positions = geometryPositions(geometry)
+        if (positions.length === 0) return
+        path.vertices.forEach((vx: ShapeLike, i: number) => {
+            const v = positions[i]
+            if (!v) return
+            vx.x = v[0] - group.translation.x
+            vx.y = v[1] - group.translation.y
+        })
+        path._flagVertices = true
     }
-    const positions = geometryPositions(geometry)
-    if (positions.length === 0) return
-    path.vertices.forEach((vx: ShapeLike, i: number) => {
-        const v = positions[i]
-        if (!v) return
-        vx.x = v[0] - group.translation.x
-        vx.y = v[1] - group.translation.y
-    })
+    const anchors = positionAnchors(path)
     handles.forEach((handle: ShapeLike, i: number) => {
-        const vx = path.vertices[i]
+        const vx = anchors[i]
         if (!vx) return
         handle.translation.x = vx.x
         handle.translation.y = vx.y
@@ -312,7 +318,6 @@ export function applyRevertedVertices(
             handle.hitHandle.translation.y = vx.y
         }
     })
-    path._flagVertices = true
     repaintAreaFill(two, group, path)
     two.update()
 }

@@ -1,11 +1,8 @@
 import React, { useEffect, useRef } from 'react'
-import { attachSelectionOutline } from '../utils/selectionOutline'
-import type { SelectionOutline } from '../utils/selectionOutline'
 import type { ReactElement } from 'react'
 import { useBaseContext } from '../../views/Base/baseContext'
 
 import RouteFactory from '../../factory/route'
-import { canEditVertices } from '../../utils/geometry'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
 import { applyStrokeDashes } from '../../utils/strokeDashes'
 import { scheduleRender } from '../../utils/renderScheduler'
@@ -37,7 +34,6 @@ function Route(props: ElementProps): ReactElement {
     const groupRef = useRef<ShapeLike>(null)
     const shapeRef = useRef<ShapeLike>(null)
     const handlesRef = useRef<VertexHandles | null>(null)
-    const outlineRef = useRef<SelectionOutline | null>(null)
 
     const zuiRef = useRef<ShapeLike>(zuiInBase)
     const persistRef = useRef(updateComponentBulkPropertiesInLocalStore)
@@ -86,26 +82,17 @@ function Route(props: ElementProps): ReactElement {
 
             two.update()
 
-            if (canEditVertices(props)) {
-                handlesRef.current = attachVertexHandles({
-                    two,
-                    group,
-                    path,
-                    componentId: props.id,
-                    zuiRef,
-                    persistRef,
-                    idRef,
-                    groupRef,
-                    pathRef: shapeRef,
-                })
-            } else {
-                outlineRef.current = attachSelectionOutline({
-                    two,
-                    path,
-                    componentId: props.id,
-                    zuiRef,
-                })
-            }
+            handlesRef.current = attachVertexHandles({
+                two,
+                group,
+                path,
+                componentId: props.id,
+                zuiRef,
+                persistRef,
+                idRef,
+                groupRef,
+                pathRef: shapeRef,
+            })
 
             const groupEl = document.getElementById(group.id)
             if (groupEl) {
@@ -121,8 +108,6 @@ function Route(props: ElementProps): ReactElement {
         return (): void => {
             handlesRef.current?.destroy()
             handlesRef.current = null
-            outlineRef.current?.destroy()
-            outlineRef.current = null
             two.remove(group)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,7 +142,6 @@ function Route(props: ElementProps): ReactElement {
         const selectedId = (selectedComponent as any)?.group?.id
         const isSelected = selectedId != null && selectedId === group.id
         handlesRef.current?.setVisible(isSelected)
-        outlineRef.current?.setVisible(isSelected)
     }, [selectedComponent, two])
 
     useEffect(() => {

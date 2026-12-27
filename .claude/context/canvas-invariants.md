@@ -32,7 +32,10 @@ indigo") and `geo-move-paste-select.spec.js`, which imports
 **Vertex handles exist only while their shape is selected.** `setVisible` in
 `vertexHandles.ts` builds two circles per vertex and removes them on deselect.
 Imported polygons have hundreds of vertices, and every scene node is paid for on
-each zoom. The transparent hit band is per shape and always there.
+each zoom. The transparent hit band is per shape and always there. Multi-part
+shapes and holes use the same handles: read their anchors with
+`positionAnchors` (it skips the Z anchors) and write back with
+`replacePositions`, which keeps the geometry type, parts and holes.
 
 **A `zoomChanged` listener must call `scheduleRender(two)`, never
 `two.update()`.** Each element has its own listener, so a direct update renders

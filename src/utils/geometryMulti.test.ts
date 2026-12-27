@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import {
-    canEditVertices,
     geometryCenter,
     geometryOrigin,
     geometryPositions,
@@ -8,11 +7,16 @@ import {
     isGeometry,
     isMultiRing,
     readGeometry,
+    replacePositions,
     scaleGeometry,
     translateGeometry,
 } from './geometry'
 import { areaHatchStep } from './areaFill'
-import { ringAnchors } from '../factory/ringPath'
+import {
+    moveAnchor,
+    positionAnchors,
+    ringAnchors,
+} from '../factory/ringPath'
 import type { SurfaceGeometry, SurfacePosition } from '../types/base'
 
 const square = (x: number, y: number, s: number): SurfacePosition[] => [
@@ -165,53 +169,64 @@ describe('transforms keep the multi-part structure', () => {
     })
 })
 
-describe('canEditVertices', () => {
-    it('allows drawn single-ring shapes', () => {
+describe('replacePositions', () => {
+    const line: SurfaceGeometry = {
+        type: 'LineString',
+        coordinates: [
+            [0, 0],
+            [1, 1],
+        ],
+    }
+    const single: SurfaceGeometry = {
+        type: 'MultiPolygon',
+        coordinates: [[square(0, 0, 10)]],
+    }
+
+    it.each([
+        ['holes', holed],
+        ['islands', islands],
+        ['branches', branches],
+        ['a line', line],
+        ['a one-part MultiPolygon', single],
+    ])('round-trips %s', (_, geometry) => {
         expect(
-            canEditVertices(
-                src({ type: 'Polygon', coordinates: [square(0, 0, 10)] })
-            )
-        ).toBe(true)
-        expect(
-            canEditVertices(
-                src({
-                    type: 'LineString',
-                    coordinates: [
-                        [0, 0],
-                        [1, 1],
-                    ],
-                })
-            )
-        ).toBe(true)
+            replacePositions(geometry, geometryRings(geometry).flat())
+        ).toEqual(geometry)
     })
 
-    it('allows imported single-part routes and areas', () => {
-        expect(
-            canEditVertices(
-                src({ type: 'Polygon', coordinates: [square(0, 0, 10)] }, 'geojson')
-            )
-        ).toBe(true)
-        expect(
-            canEditVertices(
-                src(
-                    {
-                        type: 'LineString',
-                        coordinates: [
-                            [0.5, 0.25],
-                            [1.75, 1.5],
-                        ],
-                    },
-                    'geojson'
-                )
-            )
-        ).toBe(true)
+    it('moves a ring start and its closing point together', () => {
+        const positions = geometryRings(holed).flat()
+        positions[4] = [30, 35]
+        const moved = replacePositions(holed, positions)
+        expect(moved.type).toBe('Polygon')
+        const hole = (moved.coordinates as SurfacePosition[][])[1]
+        expect(hole?.[0]).toEqual([30, 35])
+        expect(hole?.at(-1)).toEqual([30, 35])
+        expect((moved.coordinates as SurfacePosition[][])[0]).toEqual(
+            holed.coordinates[0]
+        )
+    })
+})
+
+describe('anchors of a multi-ring path', () => {
+    const path = () => ({
+        vertices: ringAnchors(geometryRings(islands), 0, 0, true),
     })
 
-    it('refuses holes and multi-part geometry, drawn or imported', () => {
-        expect(canEditVertices(src(holed))).toBe(false)
-        expect(canEditVertices(src(islands))).toBe(false)
-        expect(canEditVertices(src(branches))).toBe(false)
-        expect(canEditVertices(src(islands, 'geojson'))).toBe(false)
+    it('line up with the positions, without the closing anchors', () => {
+        expect(
+            positionAnchors(path()).map((a: { x: number; y: number }) => [
+                a.x,
+                a.y,
+            ])
+        ).toEqual(geometryRings(islands).flat())
+    })
+
+    it('moving a ring start carries only its own closing anchor', () => {
+        const p = path()
+        moveAnchor(p, positionAnchors(p)[4], 7, 8)
+        expect([p.vertices[9].x, p.vertices[9].y]).toEqual([7, 8])
+        expect([p.vertices[4].x, p.vertices[4].y]).toEqual([0.5, 0.5])
     })
 })
 

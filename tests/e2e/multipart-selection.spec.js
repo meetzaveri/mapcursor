@@ -1,5 +1,9 @@
 import { test, expect } from './helpers/test.js'
-import { GQL_MOCK_RESPONSES } from './helpers/index.js'
+import {
+    GQL_MOCK_RESPONSES,
+    triggerUndoKeyboard,
+    vertexCentres,
+} from './helpers/index.js'
 
 const LOCAL_BASE = '55555555-5555-5555-5555-555555555555'
 const AHMEDABAD = [72.5714, 23.0225]
@@ -146,70 +150,84 @@ const pointOnEdge = (page, id) =>
         return { x: s.x, y: s.y }
     }, id)
 
-const outline = (page, id) =>
-    page.locator(`.mc-selection-outline[data-component-id="${id}"]`)
+const handles = (page, id) =>
+    page.locator(`.is-vertex-handle[data-component-id="${id}"]`)
 
-test('shapes without vertex handles show a selection outline while selected', async ({
-    page,
-}) => {
+const VERTEX_COUNTS = { Islands: 8, Enclave: 8, River: 4, Road: 2 }
+
+async function importShapes(page) {
     await openEmptyLocal(page)
     await dropFile(page, 'shapes.geojson', JSON.stringify(SHAPES))
     await page.getByText('Add to map').click()
     await expect
         .poll(async () => Object.keys(await readComponents(page)).length)
         .toBe(4)
-    const byName = {}
     const meta = await page.evaluate(
         (base) => JSON.parse(localStorage.getItem(`mapcursor_meta_${base}`)),
         LOCAL_BASE
     )
     const nameProp = meta.properties.find((p) => p.name === 'name')
-    meta.values
-        .filter((v) => v.propertyId === nameProp.id)
-        .forEach((v) => {
-            byName[v.value] = v.objectId
-        })
-    const outlined = ['Islands', 'Enclave', 'River']
+    return Object.fromEntries(
+        meta.values
+            .filter((v) => v.propertyId === nameProp.id)
+            .map((v) => [v.value, v.objectId])
+    )
+}
 
-    for (const name of outlined) {
-        await expect(outline(page, byName[name])).toHaveAttribute(
-            'visibility',
-            'hidden'
-        )
-    }
-    await expect(outline(page, byName.Road)).toHaveCount(0)
+async function select(page, id) {
+    const p = await pointOnEdge(page, id)
+    await page.mouse.click(p.x, p.y)
+}
 
-    for (const name of outlined) {
-        const p = await pointOnEdge(page, byName[name])
-        await page.mouse.click(p.x, p.y)
-        await expect(outline(page, byName[name])).toHaveAttribute(
-            'visibility',
-            'visible'
-        )
-        for (const other of outlined.filter((n) => n !== name)) {
-            await expect(outline(page, byName[other])).toHaveAttribute(
-                'visibility',
-                'hidden'
-            )
-        }
-        const d = await page
-            .locator(`g[data-component-id="${byName[name]}"] path`)
-            .first()
-            .getAttribute('d')
-        await expect(outline(page, byName[name])).toHaveAttribute('d', d)
-    }
-    const islandsD = await outline(page, byName.Islands).getAttribute('d')
-    expect(islandsD.match(/M/g)).toHaveLength(2)
+test('every shape shows the same vertex handles while selected', async ({
+    page,
+}) => {
+    const ids = await importShapes(page)
+    await expect(page.locator('.is-vertex-handle')).toHaveCount(0)
 
-    const road = await pointOnEdge(page, byName.Road)
-    await page.mouse.click(road.x, road.y)
-    await expect(
-        page.locator(`.is-vertex-handle[data-component-id="${byName.Road}"]`)
-    ).toHaveCount(2)
-    for (const name of outlined) {
-        await expect(outline(page, byName[name])).toHaveAttribute(
-            'visibility',
-            'hidden'
-        )
+    for (const [name, count] of Object.entries(VERTEX_COUNTS)) {
+        await select(page, ids[name])
+        await expect(handles(page, ids[name])).toHaveCount(count)
+        await expect(page.locator('.is-vertex-handle')).toHaveCount(count)
     }
 })
+
+for (const [name, index, partOf] of [
+    ['Islands', 4, (c) => c[1][0]],
+    ['Enclave', 4, (c) => c[1]],
+    ['River', 2, (c) => c[1]],
+]) {
+    test(`dragging a vertex of ${name} edits only that part, and undoes`, async ({
+        page,
+    }) => {
+        const ids = await importShapes(page)
+        const id = ids[name]
+        const geometry = async () =>
+            (await readComponents(page))[id].metadata.geometry
+        const before = await geometry()
+
+        await select(page, id)
+        await expect(handles(page, id)).toHaveCount(VERTEX_COUNTS[name])
+        const grab = (await vertexCentres(page, id))[index]
+        await page.mouse.move(grab.x, grab.y)
+        await page.mouse.down()
+        await page.mouse.move(grab.x + 12, grab.y - 9, { steps: 6 })
+        await page.mouse.up()
+
+        await expect.poll(geometry).not.toEqual(before)
+        const after = await geometry()
+        expect(after.type).toBe(before.type)
+        const part = partOf(after.coordinates)
+        expect(part[0]).not.toEqual(partOf(before.coordinates)[0])
+        if (name !== 'River') expect(part.at(-1)).toEqual(part[0])
+        part[0] = partOf(before.coordinates)[0]
+        if (name !== 'River') part[part.length - 1] = part[0]
+        expect(after).toEqual(before)
+
+        await triggerUndoKeyboard(page)
+        await expect.poll(geometry).toEqual(before)
+        const undone = (await vertexCentres(page, id))[index]
+        expect(Math.abs(undone.x - grab.x)).toBeLessThan(1)
+        expect(Math.abs(undone.y - grab.y)).toBeLessThan(1)
+    })
+}

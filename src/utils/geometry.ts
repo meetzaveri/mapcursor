@@ -102,8 +102,7 @@ export function isMultiRing(geometry: SurfaceGeometry | null | undefined): boole
     return geometryRings(geometry).length > 1
 }
 
-// A Polygon yields only its outer ring: this is the vertex list that
-// vertex handles edit one-to-one. Multi* flatten every part.
+// A Polygon yields only its outer ring. Multi* flatten every part.
 export function geometryPositions(
     geometry: SurfaceGeometry | null | undefined
 ): SurfacePosition[] {
@@ -118,13 +117,49 @@ export function isImported(source: GeometrySource | null | undefined): boolean {
     return source?.origin === 'geojson'
 }
 
-export function canEditVertices(
-    source: GeometrySource | null | undefined
-): boolean {
-    const geometry = readGeometry(source)
-    if (!geometry) return false
-    if (geometry.type === 'LineString') return true
-    return geometry.type === 'Polygon' && geometry.coordinates.length === 1
+// The inverse of `geometryRings(geometry).flat()`: same type, parts and holes,
+// new coordinates. Polygon rings are closed again.
+export function replacePositions(
+    geometry: SurfaceGeometry,
+    positions: readonly SurfacePosition[]
+): SurfaceGeometry {
+    let next = 0
+    const take = (line: SurfacePosition[]): SurfacePosition[] =>
+        line.map((position) => positions[next++] ?? position)
+    const takeRing = (ring: SurfacePosition[]): SurfacePosition[] => {
+        const open = take(openRing(ring))
+        const first = open[0]
+        return first ? [...open, [first[0], first[1]]] : open
+    }
+    switch (geometry.type) {
+        case 'Point':
+            return {
+                type: 'Point',
+                coordinates: positions[0] ?? geometry.coordinates,
+            }
+        case 'LineString':
+            return {
+                type: 'LineString',
+                coordinates: take(geometry.coordinates),
+            }
+        case 'MultiLineString':
+            return {
+                type: 'MultiLineString',
+                coordinates: geometry.coordinates.map(take),
+            }
+        case 'Polygon':
+            return {
+                type: 'Polygon',
+                coordinates: geometry.coordinates.map(takeRing),
+            }
+        case 'MultiPolygon':
+            return {
+                type: 'MultiPolygon',
+                coordinates: geometry.coordinates.map((rings) =>
+                    rings.map(takeRing)
+                ),
+            }
+    }
 }
 
 function originOf(geometry: SurfaceGeometry): SurfacePosition {

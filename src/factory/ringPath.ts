@@ -49,6 +49,36 @@ export function ringAnchors(
     return anchors
 }
 
+// The anchors that stand for a position, in `geometryRings().flat()` order.
+export function positionAnchors(path: ShapeLike): ShapeLike[] {
+    const { Commands } = Two as ShapeLike
+    return Array.from((path?.vertices ?? []) as ShapeLike[]).filter(
+        (anchor) => anchor.command !== Commands.close
+    )
+}
+
+// A ring's Z anchor repeats its first point, and bounds are measured from it.
+export function moveAnchor(
+    path: ShapeLike,
+    anchor: ShapeLike,
+    x: number,
+    y: number
+): void {
+    const { Commands } = Two as ShapeLike
+    anchor.x = x
+    anchor.y = y
+    if (anchor.command === Commands.move) {
+        const anchors = Array.from(path.vertices as ShapeLike[])
+        const rest = anchors.slice(anchors.indexOf(anchor) + 1)
+        const end = rest.find((a) => a.command !== Commands.line)
+        if (end?.command === Commands.close) {
+            end.x = x
+            end.y = y
+        }
+    }
+    path._flagVertices = true
+}
+
 export function makeRingPath(
     rings: readonly SurfacePosition[][],
     originX: number,

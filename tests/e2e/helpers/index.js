@@ -342,20 +342,25 @@ export async function drawRoute(page, points) {
 
 // Vertex handles only exist while a shape is selected, so read where the
 // vertices are from the shapes themselves.
-export async function vertexCentres(page) {
-    return page.evaluate(() =>
+export async function vertexCentres(page, id = null) {
+    return page.evaluate((id) =>
         Array.from(window.__mcTwo.scene.children)
             .filter((c) =>
-                ['route', 'area'].includes(c.elementData?.componentType)
+                ['route', 'area'].includes(c.elementData?.componentType) &&
+                (!id || c.elementData.id === id)
             )
             .flatMap((group) => {
                 const path = group.children[0]
                 const ctm = document.getElementById(path.id).getScreenCTM()
-                return Array.from(path.vertices).map((v) => {
+                const points = Array.from(path.vertices).filter(
+                    (v) => v.command !== 'Z'
+                )
+                return points.map((v) => {
                     const p = new DOMPoint(v.x, v.y).matrixTransform(ctm)
                     return { x: p.x, y: p.y }
                 })
-            })
+            }),
+        id
     )
 }
 
