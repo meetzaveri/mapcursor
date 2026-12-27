@@ -29,6 +29,15 @@ Asserted by `map-circle.spec.js` ("rings its resize handles in the shared handle
 indigo") and `geo-move-paste-select.spec.js`, which imports
 `SELECTION_HANDLE_FILL` rather than hardcoding it.
 
+**Vertex handles exist only while their shape is selected.** `setVisible` in
+`vertexHandles.ts` builds two circles per vertex and removes them on deselect.
+Imported polygons have hundreds of vertices, and every scene node is paid for on
+each zoom. The transparent hit band is per shape and always there.
+
+**A `zoomChanged` listener must call `scheduleRender(two)`, never
+`two.update()`.** Each element has its own listener, so a direct update renders
+the whole scene once per element per wheel event.
+
 ## Camera input model
 
 The map is the only substrate, so there is one input idiom and it is the one

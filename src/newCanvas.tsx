@@ -75,6 +75,7 @@ import SelectionController, {
     SELECTION_PADDING,
 } from './canvas/selectionController'
 import { updateX1Y1Vertices, updateX2Y2Vertices } from './utils/updateVertices'
+import { HIT_BAND_PX, VERTEX_PATH_TYPES } from './components/utils/vertexHandles'
 import { armedPresetPatch, readArmedPreset } from './utils/armedLegendPreset'
 import { applyPresetToElement } from './utils/applyLegendPreset'
 import { isLegendPresetType } from './types/legend'
@@ -2013,11 +2014,18 @@ function addZUI(
                     const shapeEl = document.getElementById(shape.id)
                     if (shapeEl) {
                         const rect = shapeEl.getBoundingClientRect()
+                        // The hit band reaches past the outline the rect
+                        // is measured from.
+                        const pad = VERTEX_PATH_TYPES.has(
+                            shape.elementData.componentType
+                        )
+                            ? HIT_BAND_PX / 2
+                            : 0
                         dragging =
-                            mouse.x > rect.left &&
-                            mouse.x < rect.right &&
-                            mouse.y > rect.top &&
-                            mouse.y < rect.bottom
+                            mouse.x > rect.left - pad &&
+                            mouse.x < rect.right + pad &&
+                            mouse.y > rect.top - pad &&
+                            mouse.y < rect.bottom + pad
 
                         domElement.addEventListener(
                             'mousemove',

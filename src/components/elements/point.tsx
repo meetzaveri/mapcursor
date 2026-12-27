@@ -13,6 +13,7 @@ import PointFactory, {
 } from '../../factory/point'
 import getEditComponents from '../utils/editWrapper'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
+import { scheduleRender } from '../../utils/renderScheduler'
 import { capCenterOffset } from '../../utils/fontMetrics'
 import { setProperties } from '../../utils/geometry'
 import { isPanMode } from '../../utils/drawModeUtils'
@@ -331,7 +332,7 @@ function Point(props: ElementProps): ReactElement {
             if (!scale) return
             group.scale = computeCounterScale(scale, resist)
             selectorRef.current?.setScale(scale * group.scale)
-            two.update()
+            scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoom as EventListener)
         return (): void => {

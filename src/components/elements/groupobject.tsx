@@ -20,6 +20,7 @@ import {
     VERTEX_PATH_REVERTED_EVENT,
 } from '../utils/vertexHandles'
 import { elementOnBlurHandler } from '../../utils/misc'
+import { scheduleRender } from '../../utils/renderScheduler'
 import {
     updateX1Y1Vertices,
     updateX2Y2Vertices,
@@ -355,7 +356,7 @@ function GroupedObjectWrapper(props: ElementProps): ReactElement {
             selectorInstance.setScale(detail.scale)
             sizeHandlesRef.current?.(detail.scale)
             applyCounterScaleToCopies(groupInstance, detail.scale)
-            two.update()
+            scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoomChanged)
         return (): void =>

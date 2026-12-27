@@ -13,9 +13,9 @@ import {
 } from '../../utils/geometry'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
 import { applyStrokeDashes } from '../../utils/strokeDashes'
+import { scheduleRender } from '../../utils/renderScheduler'
 import {
     attachVertexHandles,
-    setVertexHandlesVisible,
     applyRevertedVertices,
     VERTEX_PATH_REVERTED_EVENT,
 } from '../utils/vertexHandles'
@@ -41,7 +41,7 @@ function Area(props: ElementProps): ReactElement {
 
     const groupRef = useRef<ShapeLike>(null)
     const shapeRef = useRef<ShapeLike>(null)
-    const handlesRef = useRef<ShapeLike[]>([])
+    const handlesRef = useRef<VertexHandles | null>(null)
     const outlineRef = useRef<SelectionOutline | null>(null)
 
     const zuiRef = useRef<ShapeLike>(zuiInBase)
@@ -64,7 +64,6 @@ function Area(props: ElementProps): ReactElement {
     useEffect(() => {
         const prevX = props.x
         const prevY = props.y
-        let vertexHandles: VertexHandles | null = null
 
         const elementFactory = new AreaFactory(two, prevX, prevY, {
             ...props,
@@ -96,7 +95,7 @@ function Area(props: ElementProps): ReactElement {
             if (multiRing) applyEvenOddFill(path)
 
             if (canEditVertices(props)) {
-                vertexHandles = attachVertexHandles({
+                handlesRef.current = attachVertexHandles({
                     two,
                     group,
                     path,
@@ -107,7 +106,6 @@ function Area(props: ElementProps): ReactElement {
                     groupRef,
                     pathRef: shapeRef,
                 })
-                handlesRef.current = vertexHandles.handles
             } else {
                 outlineRef.current = attachSelectionOutline({
                     two,
@@ -129,7 +127,8 @@ function Area(props: ElementProps): ReactElement {
         }
 
         return (): void => {
-            vertexHandles?.destroy()
+            handlesRef.current?.destroy()
+            handlesRef.current = null
             outlineRef.current?.destroy()
             outlineRef.current = null
             two.remove(group)
@@ -151,7 +150,7 @@ function Area(props: ElementProps): ReactElement {
                 group.elementData?.strokeType ?? props.strokeType,
                 scale
             )
-            two.update()
+            scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoom as EventListener)
         return (): void => {
@@ -165,7 +164,7 @@ function Area(props: ElementProps): ReactElement {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const selectedId = (selectedComponent as any)?.group?.id
         const isSelected = selectedId != null && selectedId === group.id
-        setVertexHandlesVisible(handlesRef.current, isSelected, two)
+        handlesRef.current?.setVisible(isSelected)
         outlineRef.current?.setVisible(isSelected)
     }, [selectedComponent, two])
 
@@ -178,7 +177,7 @@ function Area(props: ElementProps): ReactElement {
                 two,
                 groupRef.current,
                 shapeRef.current,
-                handlesRef.current,
+                handlesRef.current?.handles ?? [],
                 e.detail.metadata
             )
         }) as EventListener

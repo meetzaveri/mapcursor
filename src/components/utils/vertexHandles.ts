@@ -28,7 +28,7 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ShapeLike = any
 
-const DEFAULT_HIT_BAND_PX = 22
+export const HIT_BAND_PX = 22
 
 export const VERTEX_PATH_REVERTED_EVENT = 'vertexPathReverted'
 
@@ -55,9 +55,13 @@ export interface VertexHandlesOptions {
 
 export interface VertexHandles {
     handles: ShapeLike[]
+    setVisible(visible: boolean): void
     destroy(): void
 }
 
+// The circles exist only while the shape is selected: an imported polygon has
+// hundreds of vertices, and every node in the scene is paid for on each zoom.
+// `handles` is one array mutated in place, so callers may hold on to it.
 export function attachVertexHandles({
     two,
     group,
@@ -68,78 +72,19 @@ export function attachVertexHandles({
     idRef,
     groupRef,
     pathRef,
-    hitBandPx = DEFAULT_HIT_BAND_PX,
+    hitBandPx = HIT_BAND_PX,
 }: VertexHandlesOptions): VertexHandles {
-    let cancelled = false
-
     const handles: ShapeLike[] = []
-    const hitHandles: ShapeLike[] = []
-    const verts = path.vertices ?? []
-    for (let i = 0; i < verts.length; i++) {
-        const v = verts[i]
-        const handle = two.makeCircle(v.x, v.y, selectionHandleRadiusPx())
-        handle.fill = SELECTION_HANDLE_FILL
-        handle.stroke = HANDLE_STROKE
-        handle.linewidth = SELECTION_HANDLE_LINEWIDTH_PX
-        handle.opacity = 0
-        group.add(handle)
-        handles.push(handle)
+    let visible = false
+    let detachHandleScale: (() => void) | null = null
+    let cleanups: Array<() => void> = []
 
-        const hit = two.makeCircle(v.x, v.y, selectionHandleHitRadiusPx())
-        hit.fill = 'transparent'
-        hit.noStroke()
-        group.add(hit)
-        hitHandles.push(hit)
-        handle.hitHandle = hit
-    }
+    const currentScale = (): number =>
+        zuiRef.current?.zui?.scale ?? two?.scene?.scale ?? 1
 
-    const initialScale = zuiRef.current?.zui?.scale ?? two?.scene?.scale ?? 1
-    const detachHandleScale = attachHandleCounterScale(
-        [...handles, ...hitHandles],
-        two,
-        initialScale
-    )
+    const detachHitBand = attachHitBand(two, path, hitBandPx, currentScale)
 
-    let hitObserver: MutationObserver | null = null
-    let detachHitScale: (() => void) | null = null
-    const cleanups: Array<() => void> = []
-
-    scheduleRender(two, () => {
-        if (cancelled) return
-
-        const pathEl = document.getElementById(path.id)
-        if (pathEl) pathEl.style.cursor = 'move'
-
-        if (pathEl) {
-            const hitEl = document.createElementNS(
-                'http://www.w3.org/2000/svg',
-                'path'
-            )
-            hitEl.setAttribute('stroke', 'transparent')
-            hitEl.setAttribute('fill', 'none')
-            hitEl.setAttribute('pointer-events', 'stroke')
-            hitEl.setAttribute('stroke-linecap', 'round')
-            hitEl.setAttribute('stroke-linejoin', 'round')
-            hitEl.style.cursor = 'move'
-            const syncD = (): void => {
-                const d = pathEl.getAttribute('d')
-                if (d) hitEl.setAttribute('d', d)
-            }
-            syncD()
-            pathEl.parentNode?.insertBefore(hitEl, pathEl)
-            hitObserver = new MutationObserver(syncD)
-            hitObserver.observe(pathEl, {
-                attributes: true,
-                attributeFilter: ['d'],
-            })
-            detachHitScale = attachStrokeCounterScale(
-                (w) => hitEl.setAttribute('stroke-width', String(w)),
-                hitBandPx,
-                two,
-                zuiRef.current?.zui?.scale ?? two?.scene?.scale ?? 1
-            )
-        }
-
+    const wireHandles = (): void => {
         handles.forEach((handle, index) => {
             const dotEl = document.getElementById(handle.id)
             if (dotEl) dotEl.style.pointerEvents = 'none'
@@ -150,7 +95,7 @@ export function attachVertexHandles({
             el.setAttribute('class', 'dragger-picker is-vertex-handle')
             el.setAttribute('data-vertex-index', String(index))
             el.setAttribute('data-component-id', componentId)
-            el.style.pointerEvents = 'none'
+            el.style.pointerEvents = 'auto'
 
             const onMouseDown = (e: MouseEvent): void => {
                 e.preventDefault()
@@ -213,31 +158,119 @@ export function attachVertexHandles({
                 el.removeEventListener('mousedown', onMouseDown)
             )
         })
-    })
+    }
+
+    const show = (): void => {
+        for (const v of path.vertices ?? []) {
+            handles.push(makeHandle(two, group, v.x, v.y))
+        }
+        detachHandleScale = attachHandleCounterScale(
+            handles.flatMap((handle) => [handle, handle.hitHandle]),
+            two,
+            currentScale()
+        )
+        const shown = handles[0]
+        scheduleRender(two, () => {
+            if (visible && handles[0] === shown) wireHandles()
+        })
+    }
+
+    const hide = (): void => {
+        detachHandleScale?.()
+        detachHandleScale = null
+        cleanups.forEach((fn) => fn())
+        cleanups = []
+        group.remove(handles.flatMap((handle) => [handle, handle.hitHandle]))
+        handles.length = 0
+    }
 
     return {
         handles,
+        setVisible(next: boolean): void {
+            if (next === visible) return
+            visible = next
+            if (next) {
+                show()
+            } else {
+                hide()
+                scheduleRender(two)
+            }
+        },
         destroy(): void {
-            cancelled = true
-            hitObserver?.disconnect()
-            detachHitScale?.()
-            detachHandleScale()
-            cleanups.forEach((fn) => fn())
+            detachHitBand()
+            if (visible) hide()
+            visible = false
         },
     }
 }
 
-export function setVertexHandlesVisible(
-    handles: ShapeLike[],
-    visible: boolean,
-    two: ShapeLike
-): void {
-    handles.forEach((handle) => {
-        handle.opacity = visible ? 1 : 0
-        const el = document.getElementById(handle.hitHandle?.id)
-        if (el) el.style.pointerEvents = visible ? 'auto' : 'none'
+function makeHandle(
+    two: ShapeLike,
+    group: ShapeLike,
+    x: number,
+    y: number
+): ShapeLike {
+    const handle = two.makeCircle(x, y, selectionHandleRadiusPx())
+    handle.fill = SELECTION_HANDLE_FILL
+    handle.stroke = HANDLE_STROKE
+    handle.linewidth = SELECTION_HANDLE_LINEWIDTH_PX
+    group.add(handle)
+
+    const hit = two.makeCircle(x, y, selectionHandleHitRadiusPx())
+    hit.fill = 'transparent'
+    hit.noStroke()
+    group.add(hit)
+    handle.hitHandle = hit
+    return handle
+}
+
+function attachHitBand(
+    two: ShapeLike,
+    path: ShapeLike,
+    hitBandPx: number,
+    currentScale: () => number
+): () => void {
+    let cancelled = false
+    let observer: MutationObserver | null = null
+    let detachScale: (() => void) | null = null
+
+    scheduleRender(two, () => {
+        if (cancelled) return
+        const pathEl = document.getElementById(path.id)
+        if (!pathEl) return
+        pathEl.style.cursor = 'move'
+
+        const hitEl = document.createElementNS(
+            'http://www.w3.org/2000/svg',
+            'path'
+        )
+        hitEl.setAttribute('stroke', 'transparent')
+        hitEl.setAttribute('fill', 'none')
+        hitEl.setAttribute('pointer-events', 'stroke')
+        hitEl.setAttribute('stroke-linecap', 'round')
+        hitEl.setAttribute('stroke-linejoin', 'round')
+        hitEl.style.cursor = 'move'
+        const syncD = (): void => {
+            const d = pathEl.getAttribute('d')
+            if (d) hitEl.setAttribute('d', d)
+        }
+        syncD()
+        pathEl.parentNode?.insertBefore(hitEl, pathEl)
+        observer = new MutationObserver(syncD)
+        observer.observe(pathEl, { attributes: true, attributeFilter: ['d'] })
+        detachScale = attachStrokeCounterScale(
+            (w) => hitEl.setAttribute('stroke-width', String(w)),
+            hitBandPx,
+            two,
+            currentScale()
+        )
     })
-    scheduleRender(two)
+
+    return (): void => {
+        cancelled = true
+        observer?.disconnect()
+        detachScale?.()
+    }
 }
 
 export function applyRevertedVertices(

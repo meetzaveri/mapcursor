@@ -1,17 +1,15 @@
 import { test, expect } from './helpers/test.js'
-import { setupLocalBase, getCanvasBox, drawRoute } from './helpers/index.js'
+import {
+    setupLocalBase,
+    getCanvasBox,
+    drawRoute,
+    vertexCentres,
+} from './helpers/index.js'
 
 const isSelected = (page) =>
     page.evaluate(() => !!document.querySelector('#stroke-width-section'))
 
-const handlePointerEvents = (page) =>
-    page.evaluate(() => [
-        ...new Set(
-            [...document.querySelectorAll('.is-vertex-handle')].map(
-                (h) => getComputedStyle(h).pointerEvents
-            )
-        ),
-    ])
+const handles = (page) => page.locator('.is-vertex-handle')
 
 test.describe('clicking a route on its vertices', () => {
     test.beforeEach(async ({ page }) => {
@@ -56,12 +54,7 @@ test.describe('clicking a route on its vertices', () => {
         ])
         await page.waitForTimeout(600)
 
-        const centres = await page.evaluate(() =>
-            [...document.querySelectorAll('.is-vertex-handle')].map((h) => {
-                const r = h.getBoundingClientRect()
-                return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-            })
-        )
+        const centres = await vertexCentres(page)
         expect(centres.length).toBeGreaterThan(1)
 
         const failed = []
@@ -75,7 +68,7 @@ test.describe('clicking a route on its vertices', () => {
         expect(failed).toEqual([])
     })
 
-    test('a drag elsewhere leaves hidden handles click-through', async ({
+    test('a drag elsewhere leaves no handles on an unselected route', async ({
         page,
     }) => {
         const box = await getCanvasBox(page)
@@ -86,7 +79,7 @@ test.describe('clicking a route on its vertices', () => {
             { x: cx + 60, y: cy - 80 },
         ])
         await page.waitForTimeout(600)
-        expect(await handlePointerEvents(page)).toEqual(['none'])
+        await expect(handles(page)).toHaveCount(0)
 
         await page.click('[aria-label="Radius Map"]')
         await page.waitForTimeout(200)
@@ -101,15 +94,12 @@ test.describe('clicking a route on its vertices', () => {
         await page.mouse.up()
         await page.waitForTimeout(500)
 
-        expect(await handlePointerEvents(page)).toEqual(['none'])
+        await expect(handles(page)).toHaveCount(0)
 
         await page.mouse.click(cx + 380, cy - 260)
         await page.waitForTimeout(250)
-        const vertex = await page.evaluate(() => {
-            const hs = [...document.querySelectorAll('.is-vertex-handle')]
-            const r = hs[Math.floor(hs.length / 2)].getBoundingClientRect()
-            return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-        })
+        const centres = await vertexCentres(page)
+        const vertex = centres[Math.floor(centres.length / 2)]
         await page.mouse.click(vertex.x, vertex.y)
         await page.waitForTimeout(400)
         expect(await isSelected(page)).toBe(true)

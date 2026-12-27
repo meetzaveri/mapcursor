@@ -151,7 +151,7 @@ function Pencil(props: ElementProps): ReactElement {
                 group.elementData?.strokeType ?? props.strokeType,
                 scale
             )
-            two.update()
+            scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoom as EventListener)
         return (): void => {

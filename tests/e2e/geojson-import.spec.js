@@ -1,5 +1,9 @@
 import { test, expect } from './helpers/test.js'
-import { GQL_MOCK_RESPONSES, triggerUndoKeyboard } from './helpers/index.js'
+import {
+    GQL_MOCK_RESPONSES,
+    triggerUndoKeyboard,
+    vertexCentres,
+} from './helpers/index.js'
 
 const LOCAL_BASE = '88888888-8888-8888-8888-888888888888'
 const AHMEDABAD = [72.5714, 23.0225]
@@ -186,14 +190,15 @@ test.describe('GeoJSON import', () => {
         expect(coords.flat().some((n) => !Number.isInteger(n))).toBe(true)
 
         const handles = page.locator(`.is-vertex-handle[data-component-id="${before.id}"]`)
-        await expect(handles).toHaveCount(3)
+        await expect(handles).toHaveCount(0)
         const centreOf = async (i) => {
             const r = await handles.nth(i).boundingBox()
             return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
         }
 
-        const first = await centreOf(0)
+        const [first] = await vertexCentres(page)
         await page.mouse.click(first.x, first.y)
+        await expect(handles).toHaveCount(3)
         await page.waitForTimeout(300)
         const grab = await centreOf(0)
         await page.mouse.move(grab.x, grab.y)

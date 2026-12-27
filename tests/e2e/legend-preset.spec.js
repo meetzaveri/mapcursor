@@ -6,6 +6,7 @@ import {
     getCanvasBox,
     setupLocalBase,
     triggerUndoKeyboard,
+    vertexCentres,
 } from './helpers/index.js'
 
 import {
@@ -304,16 +305,10 @@ test.describe('legend presets', () => {
         await drawArea(page, at(box, AREA_A))
         await drawRoute(page, at(box, ROUTE))
 
-        const vertex = await page.evaluate((minY) => {
-            const hit = [...document.querySelectorAll('.is-vertex-handle')]
-                .map((h) => {
-                    const r = h.getBoundingClientRect()
-                    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-                })
-                .find((c) => c.y > minY)
-            return hit ?? null
-        }, box.y + 380)
-        expect(vertex).not.toBeNull()
+        const vertex = (await vertexCentres(page)).find(
+            (c) => c.y > box.y + 380
+        )
+        expect(vertex).toBeTruthy()
 
         await createPreset(page, { name: 'Residential cluster', colour: RED })
 

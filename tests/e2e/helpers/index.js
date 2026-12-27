@@ -340,6 +340,25 @@ export async function drawRoute(page, points) {
     return multiClickDraw(page, 'Route', points)
 }
 
+// Vertex handles only exist while a shape is selected, so read where the
+// vertices are from the shapes themselves.
+export async function vertexCentres(page) {
+    return page.evaluate(() =>
+        Array.from(window.__mcTwo.scene.children)
+            .filter((c) =>
+                ['route', 'area'].includes(c.elementData?.componentType)
+            )
+            .flatMap((group) => {
+                const path = group.children[0]
+                const ctm = document.getElementById(path.id).getScreenCTM()
+                return Array.from(path.vertices).map((v) => {
+                    const p = new DOMPoint(v.x, v.y).matrixTransform(ctm)
+                    return { x: p.x, y: p.y }
+                })
+            })
+    )
+}
+
 export async function clickPointerTool(page) {
     await page.click('[aria-label="Select"]')
 }
