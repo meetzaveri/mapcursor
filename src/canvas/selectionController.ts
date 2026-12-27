@@ -17,13 +17,8 @@ import type { ComponentMetadata } from '../types/base'
 import { pointGeometry, setGeometry } from '../utils/geometry'
 import { markSelectionChrome } from '../utils/svgExportShared'
 import { clampTextSizeOnScreen } from '../utils/textResize'
-import {
-    buildCircleLabel,
-    circleLabelColorOf,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-    circleLabelOf,
-} from '../factory/circleLabel'
+import { buildCircleLabel, circleLabelOptions } from '../factory/discLabel'
+import { overlayOf } from '../utils/classification/styleOverlay'
 import {
     getSelectionStroke,
     selectionHandleRadiusPx,
@@ -473,6 +468,15 @@ export default class SelectionController {
         }
     }
 
+    // A rule that sets the radius wins over dragging, so there is nothing to drag.
+    private _isResizable(): boolean {
+        const id = this.currentGroup?.elementData?.id
+        return (
+            this.currentAdapter?.resizable !== false &&
+            overlayOf(id)?.styles.radius === undefined
+        )
+    }
+
     syncToTarget(): void {
         if (!this.currentGroup || !this.currentShape || !this.currentAdapter)
             return
@@ -506,7 +510,9 @@ export default class SelectionController {
             [this._halfW, this._halfH],
             [-this._halfW, this._halfH],
         ]
+        const showHandles = this._isResizable()
         this.handles.forEach((dot, i) => {
+            dot.visible = showHandles
             const corner = corners[i]
             if (!corner) return
             dot.translation.set(corner[0], corner[1])
@@ -517,7 +523,7 @@ export default class SelectionController {
 
     hitTest(clientX: number, clientY: number): HitResult | null {
         if (!this.currentGroup || !this.ui.visible) return null
-        if (this.currentAdapter && !this.currentAdapter.resizable) return null
+        if (!this._isResizable()) return null
 
         const surface = this.zui.clientToSurface(clientX, clientY)
         const scale = this.zui.scale || 1
@@ -934,15 +940,11 @@ export default class SelectionController {
         this.currentAdapter.applySize(this.currentShape, newWidth, newHeight)
         this.currentGroup.translation.set(nextX, nextY)
         if (this.currentGroup.elementData?.componentType === 'circle') {
-            buildCircleLabel(this.two, this.currentGroup, {
-                text: circleLabelOf(this.currentGroup.elementData),
-                fontFamily: circleLabelFontFamilyOf(
-                    this.currentGroup.elementData
-                ),
-                fontSize: circleLabelFontSizeOf(this.currentGroup.elementData),
-                color: circleLabelColorOf(this.currentGroup.elementData),
-                width: newWidth,
-            })
+            buildCircleLabel(
+                this.two,
+                this.currentGroup,
+                circleLabelOptions(this.currentGroup.elementData, newWidth)
+            )
         }
         this.syncToTarget()
         this.two.update()
@@ -1057,7 +1059,13 @@ export default class SelectionController {
                     },
                 }
             }
-            if (elementData) elementData.metadata = patch.metadata
+            if (elementData) {
+                elementData.metadata = patch.metadata
+                if (elementData.componentType === 'circle') {
+                    elementData.width = patch.width
+                    elementData.height = patch.height
+                }
+            }
             this.callbacks.commit(componentId, patch)
         }
 

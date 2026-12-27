@@ -6,7 +6,7 @@ import Spinner from '../../components/common/spinner'
 import PageNav from '../../components/common/pageNav'
 import { findUseCase } from './useCases'
 import type { UseCase } from './useCases'
-import { useDocumentMeta } from './useDocumentMeta'
+import { useDocumentMeta } from '../../hooks/useDocumentMeta'
 
 const UseCaseArticle = ({ useCase }: { useCase: UseCase }): ReactElement => {
     useDocumentMeta(useCase.metaTitle, useCase.metaDescription)

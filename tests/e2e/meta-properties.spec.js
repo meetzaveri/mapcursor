@@ -422,7 +422,7 @@ test.describe('meta properties panel', () => {
 
         await page.mouse.click(1000, 250)
         await page.click('[title="Menu"]')
-        await page.getByText('Export canvas').click()
+        await page.getByText('Export data').click()
         const [download] = await Promise.all([
             page.waitForEvent('download'),
             page.getByText('Export as JSON').click(),

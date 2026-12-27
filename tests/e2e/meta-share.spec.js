@@ -189,36 +189,28 @@ test('sharing carries properties and values across, re-keyed, minus images', asy
     )
 })
 
-test('sharing carries colour rules across, pointing at the new preset and property ids', async ({
+test('sharing carries rules across with their styles, pointing at the new property ids', async ({
     page,
     context,
 }) => {
-    const preset = {
-        id: 'preset-open',
-        baseId: LOCAL_BASE,
-        name: 'Opening hours: 9am–6pm',
-        elementType: 'point',
-        style: { fill: '#4E79A7' },
-        position: 0,
-    }
     const rule = {
         id: 'rule-hours',
         baseId: LOCAL_BASE,
         propertyId: 'prop-hours',
         elementType: 'point',
         kind: 'category',
-        fallbackPresetId: null,
+        styleKey: 'fillColor',
+        fallbackValue: '#BDBDBD',
         datasetId: null,
         position: 0,
         createdBy: null,
         classes: [
-            { id: 'class-open', presetId: 'preset-open', position: 0, min: null, max: null, value: '9am–6pm', label: null },
+            { id: 'class-open', styleValue: '#4E79A7', position: 0, min: null, max: null, value: '9am–6pm', label: null },
         ],
     }
     const requests = await openSharableCanvas(page, {
         components: [POINT],
         extraStorage: {
-            [`mapcursor_legend_presets_${LOCAL_BASE}`]: [preset],
             [`mapcursor_classifications_${LOCAL_BASE}`]: [rule],
         },
     })
@@ -230,7 +222,6 @@ test('sharing carries colour rules across, pointing at the new preset and proper
         .toBe(true)
 
     const op = (name) => requests.find((r) => r.operationName === name)
-    const sharedPreset = op('insertBulkLegendPresets').variables.objects[0]
     const sharedProperty = op('insertBulkMetaProperties').variables.objects[0]
     const [sharedRule] = op('insertBulkClassifications').variables.objects
 
@@ -240,10 +231,12 @@ test('sharing carries colour rules across, pointing at the new preset and proper
         propertyId: sharedProperty.id,
         elementType: 'point',
         kind: 'category',
+        styleKey: 'fillColor',
+        fallbackValue: '#BDBDBD',
     })
     expect(sharedRule.classes.data).toHaveLength(1)
     expect(sharedRule.classes.data[0]).toMatchObject({
-        presetId: sharedPreset.id,
+        styleValue: '#4E79A7',
         value: '9am–6pm',
         baseId: sharedProperty.baseId,
     })
@@ -251,9 +244,6 @@ test('sharing carries colour rules across, pointing at the new preset and proper
 
     const order = requests.map((r) => r.operationName)
     expect(order.indexOf('insertBulkMetaProperties')).toBeLessThan(
-        order.indexOf('insertBulkClassifications')
-    )
-    expect(order.indexOf('insertBulkLegendPresets')).toBeLessThan(
         order.indexOf('insertBulkClassifications')
     )
 })

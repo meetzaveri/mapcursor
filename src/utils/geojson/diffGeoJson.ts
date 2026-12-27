@@ -326,7 +326,7 @@ export function diffGeoJson(input: DiffInput): DiffResult {
                     stableStringify(canonical?.properties[k])
             )
         )
-        const restyled = stylePatch(type, changedStyle, unitsPerMeter)
+        const restyled = stylePatch(type, changedStyle, unitsPerMeter, style)
         const next: Partial<ComponentRecord> = restyled.ok
             ? { ...restyled.patch }
             : {}

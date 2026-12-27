@@ -1,5 +1,6 @@
 import type { MutableRefObject } from 'react'
 import { areaFillFor } from '../../utils/areaFill'
+import { withOverlay } from '../../utils/classification/styleOverlay'
 import {
     geometryPositions,
     geometryRings,
@@ -79,12 +80,10 @@ export function attachVertexHandles({
         const snap = isImported(grp.elementData)
             ? (v: number): number => v
             : Math.round
-        const positions = positionAnchors(pth).map(
-            (vx): SurfacePosition => [
-                snap(grp.translation.x + vx.x),
-                snap(grp.translation.y + vx.y),
-            ]
-        )
+        const positions = positionAnchors(pth).map((vx): SurfacePosition => [
+            snap(grp.translation.x + vx.x),
+            snap(grp.translation.y + vx.y),
+        ])
         const geometry = replacePositions(current, positions)
         const patch = setGeometry(grp.elementData, geometry)
         grp.elementData = { ...grp.elementData, ...patch }
@@ -187,7 +186,7 @@ function repaintAreaFill(
     group: ShapeLike,
     path: ShapeLike
 ): void {
-    const data = group?.elementData
+    const data = withOverlay(group?.elementData)
     if (data?.componentType !== 'area' || !path) return
     path.fill = areaFillFor(two, data.stroke, data.fillType, data)
 }

@@ -67,7 +67,7 @@ async function finishWizard(w) {
 
 async function createPreset(page, { name, type = 'Area', colour = RED } = {}) {
     const create = page.getByRole('button', {
-        name: /Create a Legend|\+ New preset/,
+        name: '+ New preset',
     })
     await create.click()
 
@@ -132,7 +132,7 @@ test.describe('legend presets', () => {
             .forEach((key) => expect(LEGEND_STYLE_KEYS.has(key)).toBe(true))
     })
 
-    test('a partially-filled preset blanks nothing', () => {
+    test('a preset saved before stroke opacity existed resets it and nothing else', () => {
         const patch = presetStylePatch({
             id: 'p',
             baseId: null,
@@ -141,7 +141,7 @@ test.describe('legend presets', () => {
             style: { stroke: BLUE },
             position: 0,
         })
-        expect(patch).toEqual({ stroke: BLUE })
+        expect(patch).toEqual({ stroke: BLUE, strokeOpacity: null })
     })
 
     test('applying a preset restyles the mark and captions it', async ({
@@ -222,7 +222,7 @@ test.describe('legend presets', () => {
         await selectAt(page, box.x + 330, box.y + 250)
         await page.waitForSelector('#floating-toolbar [data-section="stroke"]')
         await page
-            .locator('#floating-toolbar')
+            .locator('#floating-toolbar [data-section="stroke"]')
             .locator(`[title="${BLUE}"]`)
             .first()
             .click()

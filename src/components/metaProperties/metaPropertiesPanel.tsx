@@ -176,7 +176,7 @@ function MetaPanelBody({
                     {rows.length === 0 && !loading && !error && (
                         <div className="px-3 py-4 text-center text-xs text-ink-muted">
                             No properties on this {noun} yet. Add details like
-                            opening hours, a photo or a contact email.
+                            opening sq_kms, station_name a photo or a contact.
                         </div>
                     )}
                     {rows.length > 0 && (

@@ -7,6 +7,8 @@ import type { MapAnchor } from '../baseTypes/types'
 import { isMapAnchor } from '../baseTypes/anchorStorage'
 import type { MetaPropertySet } from '../types/metaProperty'
 import { normalizeMetaSet } from './metaPropertyStore'
+import type { Classification } from '../types/classification'
+import { normalizeClassifications } from './classification/classificationStore'
 
 export interface BaseViewport {
     scale: number
@@ -22,6 +24,7 @@ export interface ParsedImport {
     legendPresets: LegendPreset[]
     mapAnchor: MapAnchor | null
     metaProperties: MetaPropertySet
+    classifications: Classification[]
     assets: Record<string, string>
     excludedImages: number
 }
@@ -143,6 +146,7 @@ export function parseImportedBaseValue(value: unknown): ParsedImport {
         legendPresets: parseLegendPresets(raw?.legendPresets),
         mapAnchor: isMapAnchor(raw?.mapAnchor) ? raw.mapAnchor : null,
         metaProperties: normalizeMetaSet(raw?.metaProperties),
+        classifications: normalizeClassifications(raw?.classifications),
         assets: parseAssets(raw?.assets),
         excludedImages: 0,
     }

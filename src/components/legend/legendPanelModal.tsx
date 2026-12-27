@@ -3,9 +3,8 @@ import type { ReactElement } from 'react'
 import Modal from '../common/modal'
 import { useBaseContext } from '../../views/Base/baseContext'
 import { useMediaQueryUtils } from '../../constants/exportHooks'
-import { LegendList, useColourRuleWizard, useLegendWizard } from './legendPanel'
+import { LegendList, useLegendWizard } from './legendPanel'
 import LegendPresetWizard from './legendPresetWizard'
-import ColourRuleWizard from './colourRuleWizard'
 
 interface LegendPanelModalProps {
     open: boolean
@@ -16,16 +15,19 @@ export default function LegendPanelModal({
     open,
     onClose,
 }: LegendPanelModalProps): ReactElement {
-    const { legendPresets, legendPresetCounts, deleteLegendPreset } =
-        useBaseContext()
+    const {
+        legendPresets,
+        legendPresetCounts,
+        deleteLegendPreset,
+        ruleWizard,
+    } = useBaseContext()
     const wizard = useLegendWizard()
-    const colourRule = useColourRuleWizard()
     const { isMobile } = useMediaQueryUtils()
 
     return (
         <>
             <Modal
-                open={open && !wizard.wizardOpen && !colourRule.open}
+                open={open && !wizard.wizardOpen && !ruleWizard.open}
                 onClose={onClose}
             >
                 <div
@@ -35,10 +37,10 @@ export default function LegendPanelModal({
                     }}
                 >
                     <h2 className="text-base font-semibold text-ink mb-1">
-                        Legend
+                        Data-driven styling
                     </h2>
                     <p className="text-xs text-ink-muted mb-3">
-                        What the colours on this map mean.
+                        Style objects by their data, or with a saved look.
                     </p>
                     <div className="border border-border-panel rounded-card overflow-hidden">
                         <LegendList
@@ -47,7 +49,6 @@ export default function LegendPanelModal({
                             onCreate={wizard.openCreate}
                             onEdit={wizard.openEdit}
                             onDelete={deleteLegendPreset}
-                            onColourBy={colourRule.show}
                             blockMismatches={isMobile}
                         />
                     </div>
@@ -59,11 +60,6 @@ export default function LegendPanelModal({
                 editing={wizard.editing}
                 onClose={wizard.close}
                 onSave={wizard.save}
-            />
-            <ColourRuleWizard
-                open={colourRule.open}
-                editing={colourRule.editing}
-                onClose={colourRule.close}
             />
         </>
     )

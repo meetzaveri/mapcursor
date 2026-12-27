@@ -183,6 +183,7 @@ export function buildGeoJsonImport(
         total: features.length,
         skipped: 0,
         legendPresets: [],
+        classifications: [],
         mapAnchor: null,
         metaProperties: inferMetaProperties(metaSources, options.newId),
         assets: {},

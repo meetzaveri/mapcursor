@@ -16,8 +16,14 @@ import {
     areaFillTypeToDb,
     areaOpacityOf,
 } from '../../utils/areaFill'
+import NumberRow from '../utils/numberRow'
+import IconPicker from '../utils/iconPicker'
+import { ICON_SIZE_RANGE, POINT_RADIUS_RANGE } from '../../utils/elementStyle'
+import { elementStyleValue } from '../../utils/groupElementStyle'
 import { essentialShades } from '../../utils/constants'
 import PresetPreview from './presetPreview'
+import { CIRCLE_DEFAULTS } from '../../constants/misc'
+import AreaIcon from '../../wireframeAssets/area.svg?react'
 import {
     LEGEND_PRESET_TYPES,
     LEGEND_TYPE_LABELS,
@@ -31,7 +37,7 @@ import type {
 import type { LegendPresetInput } from '../../hooks/useLegendPresets'
 
 const SEED_STYLE: Record<LegendPresetType, LegendPresetStyle> = {
-    point: { fill: '#FF5630' },
+    point: { fill: '#FF5630', opacity: 1 },
     area: {
         stroke: '#A32D2D',
         linewidth: 2,
@@ -40,7 +46,7 @@ const SEED_STYLE: Record<LegendPresetType, LegendPresetStyle> = {
         opacity: AREA_DEFAULT_OPACITY,
     },
     route: { stroke: '#3B82F6', linewidth: 3, strokeType: null },
-    circle: { fill: '#A32D2D' },
+    circle: { fill: '#A32D2D', opacity: CIRCLE_DEFAULTS.opacity },
 }
 
 const NAME_PLACEHOLDER: Record<LegendPresetType, string> = {
@@ -50,15 +56,14 @@ const NAME_PLACEHOLDER: Record<LegendPresetType, string> = {
     circle: 'e.g. Theft Hotspot',
 }
 
-type Page = 'type' | 'colour' | 'fill' | 'stroke' | 'review'
+type Page = 'type' | 'colour' | 'fill' | 'stroke' | 'marker' | 'review'
 
 function pagesFor(type: LegendPresetType): Page[] {
     const keys = PRESET_STYLE_KEYS[type]
     const pages: Page[] = ['type']
     if (keys.includes('fill') || keys.includes('stroke')) pages.push('colour')
-    if (keys.includes('fillType') || keys.includes('opacity')) {
-        pages.push('fill')
-    }
+    if (keys.includes('fillType')) pages.push('fill')
+    if (keys.includes('icon')) pages.push('marker')
     if (keys.includes('linewidth') || keys.includes('strokeType')) {
         pages.push('stroke')
     }
@@ -107,6 +112,12 @@ export default function LegendPresetWizard({
     const pages = useMemo(() => pagesFor(elementType), [elementType])
     const page = pages[pageIndex] ?? 'type'
     const colourKey = colourKeyFor(elementType)
+    const [extraColour, setExtraColour] = useState(false)
+    const styleRecord = { ...style, componentType: elementType }
+    const setStyleKey =
+        (key: keyof LegendPresetStyle) =>
+        (value: unknown): void =>
+            setStyle((s) => ({ ...s, [key]: value }))
 
     const previewPreset: LegendPreset = {
         id: 'preview',
@@ -214,15 +225,26 @@ export default function LegendPresetWizard({
                                                     : 'border border-border-card hover:bg-sidebar'
                                             }`}
                                     >
-                                        <PresetPreview
-                                            elementType={t}
-                                            preset={{
-                                                ...previewPreset,
-                                                elementType: t,
-                                                style: SEED_STYLE[t],
-                                            }}
-                                            size={24}
-                                        />
+                                        {t === 'area' ? (
+                                            <AreaIcon
+                                                className="w-6 h-6 shrink-0"
+                                                style={{
+                                                    color: SEED_STYLE.area
+                                                        .stroke,
+                                                }}
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            <PresetPreview
+                                                elementType={t}
+                                                preset={{
+                                                    ...previewPreset,
+                                                    elementType: t,
+                                                    style: SEED_STYLE[t],
+                                                }}
+                                                size={24}
+                                            />
+                                        )}
                                         {LEGEND_TYPE_LABELS[t]}
                                     </button>
                                 )
@@ -233,7 +255,7 @@ export default function LegendPresetWizard({
 
                 {page === 'colour' && (
                     <ColorPicker
-                        title="Colour"
+                        title={elementType === 'area' ? 'Outline' : 'Colour'}
                         currentColor={style[colourKey]}
                         essentialColors={essentialShades}
                         isExpanded={colourExpanded}
@@ -248,6 +270,22 @@ export default function LegendPresetWizard({
 
                 {page === 'fill' && (
                     <div className="-mx-2">
+                        <div className="px-2">
+                            <ColorPicker
+                                title="Fill"
+                                currentColor={
+                                    elementStyleValue(
+                                        styleRecord,
+                                        'fillColor'
+                                    ) as string
+                                }
+                                isExpanded={extraColour}
+                                onToggleExpand={(): void =>
+                                    setExtraColour((v) => !v)
+                                }
+                                onChangeComplete={setStyleKey('fillColor')}
+                            />
+                        </div>
                         <FillTypeRow
                             value={style.fillType}
                             onChange={(v): void =>
@@ -295,6 +333,95 @@ export default function LegendPresetWizard({
                                 }))
                             }
                         />
+                        <div className="pt-3 px-2">
+                            <SectionLabel>Stroke opacity</SectionLabel>
+                            <OpacitySlider
+                                idPrefix="stroke-opacity"
+                                label="Stroke opacity"
+                                currentOpacity={style.strokeOpacity ?? 1}
+                                handleOnDrag={(arr): void =>
+                                    setStyleKey('strokeOpacity')(arr[0])
+                                }
+                                handleOnChange={(arr): void =>
+                                    setStyleKey('strokeOpacity')(arr[0])
+                                }
+                            />
+                        </div>
+                    </div>
+                )}
+
+                {page === 'marker' && (
+                    <div className="-mx-2">
+                        {elementType === 'point' && (
+                            <NumberRow
+                                title="Radius"
+                                value={elementStyleValue(
+                                    styleRecord,
+                                    'pointRadius'
+                                )}
+                                {...POINT_RADIUS_RANGE}
+                                onPreview={setStyleKey('pointRadius')}
+                                onCommit={setStyleKey('pointRadius')}
+                            />
+                        )}
+                        <IconPicker
+                            value={style.icon ?? null}
+                            onChange={setStyleKey('icon')}
+                        />
+                        {style.icon && (
+                            <NumberRow
+                                title="Icon size"
+                                value={elementStyleValue(
+                                    styleRecord,
+                                    'iconSize'
+                                )}
+                                {...ICON_SIZE_RANGE}
+                                onPreview={setStyleKey('iconSize')}
+                                onCommit={setStyleKey('iconSize')}
+                            />
+                        )}
+                        <div className="pt-3 px-2">
+                            <ColorPicker
+                                title="Border"
+                                currentColor={
+                                    elementStyleValue(
+                                        styleRecord,
+                                        'borderColor'
+                                    ) as string
+                                }
+                                isExpanded={extraColour}
+                                onToggleExpand={(): void =>
+                                    setExtraColour((v) => !v)
+                                }
+                                onChangeComplete={setStyleKey('borderColor')}
+                            />
+                        </div>
+                        <StrokeWidthRow
+                            id="border-width-section"
+                            title="Border Width"
+                            value={elementStyleValue(
+                                styleRecord,
+                                'borderWidth'
+                            )}
+                            onChange={setStyleKey('borderWidth')}
+                        />
+                        <div className="pt-3 px-2">
+                            <SectionLabel>Opacity</SectionLabel>
+                            <OpacitySlider
+                                currentOpacity={
+                                    style.opacity ??
+                                    (elementType === 'circle'
+                                        ? CIRCLE_DEFAULTS.opacity
+                                        : 1)
+                                }
+                                handleOnDrag={(arr): void =>
+                                    setStyleKey('opacity')(arr[0])
+                                }
+                                handleOnChange={(arr): void =>
+                                    setStyleKey('opacity')(arr[0])
+                                }
+                            />
+                        </div>
                     </div>
                 )}
 

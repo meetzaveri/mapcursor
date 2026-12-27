@@ -1,5 +1,7 @@
 import { CLASSIFICATIONS_KEY_PREFIX } from '../../constants/misc'
 import { isLegendPresetType } from '../../types/legend'
+import { isRuleStyleKey, parseStyleValue } from './ruleStyles'
+import type { StyleValue } from './ruleStyles'
 import type {
     Classification,
     ClassificationClass,
@@ -18,18 +20,22 @@ const num = (v: unknown): number | null => {
     return null
 }
 
-function normalizeClass(row: unknown, i: number): ClassificationClass | null {
+function normalizeClass(
+    row: unknown,
+    i: number,
+    readStyle: (v: unknown) => StyleValue | null
+): ClassificationClass | null {
     if (!row || typeof row !== 'object') return null
     const r = row as Record<string, unknown>
     if (typeof r.id !== 'string') return null
     return {
         id: r.id,
-        presetId: str(r.presetId),
         position: num(r.position) ?? i,
         min: num(r.min),
         max: num(r.max),
         value: str(r.value),
         label: str(r.label),
+        styleValue: readStyle(r.styleValue),
     }
 }
 
@@ -39,11 +45,16 @@ export function normalizeClassification(row: unknown): Classification | null {
     const r = row as Record<string, unknown>
     if (typeof r.id !== 'string' || typeof r.propertyId !== 'string')
         return null
-    if (!isLegendPresetType(r.elementType as string)) return null
+    const elementType = r.elementType as string
+    if (!isLegendPresetType(elementType)) return null
+    const { styleKey } = r
+    if (!isRuleStyleKey(styleKey, elementType)) return null
     if (r.kind !== 'range' && r.kind !== 'category') return null
+    const readStyle = (v: unknown): StyleValue | null =>
+        parseStyleValue(elementType, styleKey, v)
     const classes = Array.isArray(r.classes)
         ? r.classes
-              .map(normalizeClass)
+              .map((c, i) => normalizeClass(c, i, readStyle))
               .filter((c): c is ClassificationClass => c !== null)
               .sort((a, b) => a.position - b.position)
         : []
@@ -51,9 +62,10 @@ export function normalizeClassification(row: unknown): Classification | null {
         id: r.id,
         baseId: str(r.baseId),
         propertyId: r.propertyId,
-        elementType: r.elementType as Classification['elementType'],
+        elementType,
         kind: r.kind,
-        fallbackPresetId: str(r.fallbackPresetId),
+        styleKey,
+        fallbackValue: readStyle(r.fallbackValue),
         datasetId: str(r.datasetId),
         position: num(r.position) ?? 0,
         createdBy: str(r.createdBy),
@@ -66,6 +78,7 @@ export function normalizeClassifications(rows: unknown): Classification[] {
     return rows
         .map(normalizeClassification)
         .filter((c): c is Classification => c !== null)
+        .sort((a, b) => a.position - b.position)
 }
 
 const keyFor = (baseId: string): string =>
@@ -90,43 +103,20 @@ export function writeClassificationsLocal(
     } catch (_) {}
 }
 
-// A preset or property that no longer exists reads as absent: the
-// database would have SET NULL / CASCADEd, the local copy must agree.
-export function pruneClassifications(
-    rules: readonly Classification[],
-    presetIds: ReadonlySet<string>,
-    propertyIds: ReadonlySet<string>
-): Classification[] {
-    const keep = (id: string | null): string | null =>
-        id !== null && presetIds.has(id) ? id : null
-    return rules
-        .filter((rule) => propertyIds.has(rule.propertyId))
-        .map((rule) => ({
-            ...rule,
-            fallbackPresetId: keep(rule.fallbackPresetId),
-            classes: rule.classes.map((c) => ({
-                ...c,
-                presetId: keep(c.presetId),
-            })),
-        }))
-}
-
+// Copies rules onto another base's properties. A rule whose property did not
+// come along is dropped.
 export function remapClassifications(
     rules: readonly Classification[],
     {
         baseId,
-        presetIdMap,
         propertyIdMap,
         newId,
     }: {
         baseId: string
-        presetIdMap: ReadonlyMap<string, string>
         propertyIdMap: ReadonlyMap<string, string>
         newId: () => string
     }
 ): Classification[] {
-    const preset = (id: string | null): string | null =>
-        id === null ? null : (presetIdMap.get(id) ?? null)
     return rules.flatMap((rule) => {
         const propertyId = propertyIdMap.get(rule.propertyId)
         if (!propertyId) return []
@@ -136,12 +126,7 @@ export function remapClassifications(
                 id: newId(),
                 baseId,
                 propertyId,
-                fallbackPresetId: preset(rule.fallbackPresetId),
-                classes: rule.classes.map((c) => ({
-                    ...c,
-                    id: newId(),
-                    presetId: preset(c.presetId),
-                })),
+                classes: rule.classes.map((c) => ({ ...c, id: newId() })),
             },
         ]
     })
@@ -157,7 +142,8 @@ export function ruleColumns(
         propertyId: rule.propertyId,
         elementType: rule.elementType,
         kind: rule.kind,
-        fallbackPresetId: rule.fallbackPresetId,
+        styleKey: rule.styleKey,
+        fallbackValue: rule.fallbackValue,
         datasetId: rule.datasetId,
         position: rule.position,
     }
@@ -167,15 +153,18 @@ export function classColumns(
     rule: Classification,
     baseId: string
 ): Record<string, unknown>[] {
-    return rule.classes.map((c) => ({
-        id: c.id,
-        baseId,
-        classificationId: rule.id,
-        presetId: c.presetId,
-        position: c.position,
-        min: c.min,
-        max: c.max,
-        value: c.value,
-        label: c.label,
-    }))
+    // styleValue is NOT NULL, and a class without one paints nothing.
+    return rule.classes
+        .filter((c) => c.styleValue !== null)
+        .map((c) => ({
+            id: c.id,
+            baseId,
+            classificationId: rule.id,
+            styleValue: c.styleValue,
+            position: c.position,
+            min: c.min,
+            max: c.max,
+            value: c.value,
+            label: c.label,
+        }))
 }

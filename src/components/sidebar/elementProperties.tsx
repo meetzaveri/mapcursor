@@ -1,11 +1,23 @@
-import React, { Fragment, useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 
 import { useBaseContext } from '../../views/Base/baseContext'
 import { useMediaQueryUtils } from '../../constants/exportHooks'
 import { isStrokeScaled } from '../../utils/counterScale'
 import ColorPicker from '../utils/colorPicker'
 import OpacitySlider from '../utils/opacitySlider'
-import { visibleSections } from './visibleSections'
+import NumberRow from '../utils/numberRow'
+import RuleNote from './ruleNote'
+import IconPicker from '../utils/iconPicker'
+import CircleRadiusRow from '../utils/circleRadiusRow'
+import { surfaceUnitsPerMeter } from '../../baseTypes/mercator'
+import {
+    ELEMENT_STYLE_KEYS,
+    ICON_SIZE_RANGE,
+    POINT_RADIUS_RANGE,
+    isPaintedType,
+} from '../../utils/elementStyle'
+import { elementStyleValue } from '../../utils/groupElementStyle'
+import { selectionSections, visibleSections } from './visibleSections'
 import {
     SectionLabel,
     StrokeTypeRow,
@@ -24,12 +36,11 @@ import {
 import { MIXED, inspectGroupValues } from '../../utils/groupInspect'
 import { readOpacity } from '../../utils/canvasUtils'
 import { isStandaloneTextType, POINT_LABEL_SIZES } from '../../constants/misc'
-import { pointFontFamilyOf, pointFontSizeOf } from '../../factory/point'
 import {
+    discFontFamilyOf,
+    discFontSizeOf,
     circleLabelColorOf,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-} from '../../factory/circleLabel'
+} from '../../factory/discLabel'
 import type { ReorderOp } from '../canvasContextMenu'
 import BringToFrontIcon from '../../assets/bring-to-front.svg?react'
 import BringForwardIcon from '../../assets/bring-forward.svg?react'
@@ -72,19 +83,55 @@ const MOBILE_TABS: {
 const SETS = {
     PENCIL: ['stroke', 'strokeWidth', 'strokeType'],
     TEXT: ['textColor', 'textSize', 'textFont', 'zoomResist'],
-    POINT: ['fill', 'textSize', 'textFont'],
-    AREA: ['fillType', 'stroke', 'strokeWidth', 'strokeType', 'opacity'],
-    ROUTE: ['stroke', 'strokeWidth', 'strokeType'],
-    CIRCLE: ['fill', 'textColor', 'textSize', 'textFont'],
+    POINT: [
+        'fill',
+        'pointRadius',
+        'icon',
+        'iconSize',
+        'borderColor',
+        'borderWidth',
+        'textSize',
+        'textFont',
+        'opacity',
+    ],
+    AREA: [
+        'fillType',
+        'fillColor',
+        'stroke',
+        'strokeWidth',
+        'strokeType',
+        'strokeOpacity',
+        'opacity',
+    ],
+    ROUTE: ['stroke', 'strokeWidth', 'strokeType', 'strokeOpacity'],
+    CIRCLE: [
+        'fill',
+        'circleRadius',
+        'icon',
+        'iconSize',
+        'borderColor',
+        'borderWidth',
+        'textColor',
+        'textSize',
+        'textFont',
+        'opacity',
+    ],
     IMAGE: [],
     GROUP: [
         'fill',
         'stroke',
         'strokeWidth',
         'strokeType',
+        'strokeOpacity',
+        'pointRadius',
+        'icon',
+        'iconSize',
+        'borderColor',
+        'borderWidth',
         'textColor',
         'textSize',
         'textFont',
+        'opacity',
     ],
 }
 
@@ -206,11 +253,9 @@ function readEffectiveValues({
     const isPoint = elementData?.componentType === 'point'
     const isCircle = elementData?.componentType === 'circle'
     const isMarkLabel = isPoint || isCircle
-    const textSizeNumeric = isPoint
-        ? pointFontSizeOf(elementData)
-        : isCircle
-          ? circleLabelFontSizeOf(elementData)
-          : textNode?.size
+    const textSizeNumeric = isMarkLabel
+        ? discFontSizeOf(elementData)
+        : textNode?.size
     const sizeLadder = isMarkLabel ? POINT_LABEL_SIZES : TEXT_SIZES_ARRAY
     const textSizeLabel =
         sizeLadder.find((s) =>
@@ -221,8 +266,16 @@ function readEffectiveValues({
         )?.label || (isMarkLabel ? 'M' : defaults.defaultTextSize)
 
     return {
-        fill: shapeData?.fill ?? defaults.defaultFill,
-        stroke: shapeData?.stroke ?? defaults.defaultStrokeColor,
+        fill:
+            (isMarkLabel ? elementData.fill : null) ??
+            shapeData?.fill ??
+            defaults.defaultFill,
+        stroke:
+            (isPaintedType(elementData?.componentType)
+                ? elementData.stroke
+                : null) ??
+            shapeData?.stroke ??
+            defaults.defaultStrokeColor,
         linewidth:
             isStrokeScaled(elementData) &&
             typeof elementData?.linewidth === 'number'
@@ -237,12 +290,16 @@ function readEffectiveValues({
               ? (shapeData?.fill ?? defaults.defaultTextColor)
               : (textData?.fill ?? defaults.defaultTextColor),
         textSize: textSizeLabel,
-        textFontFamily: isPoint
-            ? pointFontFamilyOf(elementData)
-            : isCircle
-              ? circleLabelFontFamilyOf(elementData)
-              : (textNode?.family ?? defaults.defaultTextFontFamily),
+        textFontFamily: isMarkLabel
+            ? discFontFamilyOf(elementData)
+            : (textNode?.family ?? defaults.defaultTextFontFamily),
         zoomResistant: elementData?.zoomResistant ?? true,
+        ...Object.fromEntries(
+            ELEMENT_STYLE_KEYS.map((key) => [
+                key,
+                elementStyleValue(elementData, key),
+            ])
+        ),
     }
 }
 
@@ -421,6 +478,7 @@ const ElementPropertiesToolbar = () => {
         componentStore,
         applyProperty,
         applyGroupProperty,
+        readMapAnchor,
         reorderSelected,
         isElementDragging,
         showMobileToolbarPanel,
@@ -525,13 +583,50 @@ const ElementPropertiesToolbar = () => {
     const selectedId: string | undefined =
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (selectedComponent as any)?.group?.data?.elementData?.id
-    const sections = visibleSections(
-        setKey,
-        SETS[setKey as keyof typeof SETS],
-        selectedId ? componentStore?.[selectedId] : null
+    const selectedRecord = selectedId ? componentStore?.[selectedId] : null
+    const selectedTypes: string[] = selectedGroup
+        ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          ((selectedGroup as any).elementData?.children ?? []).map(
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              (c: any) => String(c?.componentType)
+          )
+        : selectedRecord
+          ? [selectedRecord.componentType]
+          : []
+    const sections = selectionSections(
+        visibleSections(
+            setKey,
+            SETS[setKey as keyof typeof SETS],
+            selectedRecord
+        ),
+        selectedTypes
     )
+    const mapAnchor = sections.includes('circleRadius') ? readMapAnchor() : null
+    const unitsPerMeter = mapAnchor ? surfaceUnitsPerMeter(mapAnchor) : null
     const showReorder =
         Boolean(selectedComponent || selectedGroup) && !isPencilMode
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // Unset styles follow others (icon size follows radius, an area's fill its
+    // outline), so one edit can change what several rows should show.
+    const refreshDerived = (edited: string): void => {
+        const next = readEffectiveValues({
+            setKey,
+            selectedComponent,
+            selectedGroup,
+            isMobile,
+            defaults,
+        })
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        setValues((prev: any) => ({
+            ...prev,
+            ...Object.fromEntries(
+                ELEMENT_STYLE_KEYS.filter((k) => k !== edited).map((k) => [
+                    k,
+                    next[k],
+                ])
+            ),
+        }))
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const handle =
         (key: string, opts?: { preview?: boolean }) =>
@@ -550,45 +645,119 @@ const ElementPropertiesToolbar = () => {
                 } else {
                     applyGroupProperty?.(key, val, opts)
                 }
+                refreshDerived(key)
                 return
             }
             applyProperty?.(key, val, opts)
+            if (selectedComponent) refreshDerived(key)
         }
 
-    const fillGroup =
-        sections.includes('fill') || sections.includes('fillType') ? (
-            <div className="pb-2 border-b border-border-panel">
-                {sections.includes('fillType') && (
-                    <div data-section="fillType">
-                        <FillTypeRow
-                            value={values.fillType}
-                            onChange={handle('fillType')}
-                        />
-                    </div>
-                )}
-                {sections.includes('fill') && (
-                    <div data-section="fill" className="pt-2 px-2">
-                        <ColorPicker
-                            title="Fill"
-                            currentColor={values.fill}
-                            onChangeComplete={handle('fill')}
-                            isExpanded={expandedSection === 'fill'}
-                            onToggleExpand={() => toggleSection('fill')}
-                            essentialColors={
-                                setKey === 'POINT' || setKey === 'CIRCLE'
-                                    ? pointFillEssentialShades
-                                    : fillEssentialShades
+    const ruleNote = (property: string): React.ReactElement => (
+        <RuleNote record={selectedRecord} property={property} />
+    )
+
+    const FILL_SECTIONS = [
+        'fill',
+        'fillType',
+        'fillColor',
+        'pointRadius',
+        'circleRadius',
+        'icon',
+    ]
+    const fillGroup = FILL_SECTIONS.some((s) => sections.includes(s)) ? (
+        <div className="pb-2 border-b border-border-panel">
+            {sections.includes('fillType') && (
+                <div data-section="fillType">
+                    <FillTypeRow
+                        value={values.fillType}
+                        onChange={handle('fillType')}
+                    />
+                    {ruleNote('fillType')}
+                </div>
+            )}
+            {sections.includes('fill') && (
+                <div data-section="fill" className="pt-2 px-2">
+                    <ColorPicker
+                        title="Fill"
+                        currentColor={values.fill}
+                        onChangeComplete={handle('fill')}
+                        isExpanded={expandedSection === 'fill'}
+                        onToggleExpand={() => toggleSection('fill')}
+                        essentialColors={
+                            setKey === 'POINT' || setKey === 'CIRCLE'
+                                ? pointFillEssentialShades
+                                : fillEssentialShades
+                        }
+                    />
+                    {ruleNote('fill')}
+                </div>
+            )}
+            {sections.includes('fillColor') && (
+                <div data-section="fillColor" className="pt-2 px-2">
+                    <ColorPicker
+                        title="Fill colour"
+                        currentColor={values.fillColor}
+                        onChangeComplete={handle('fillColor')}
+                        isExpanded={expandedSection === 'fillColor'}
+                        onToggleExpand={() => toggleSection('fillColor')}
+                    />
+                    {ruleNote('fillColor')}
+                </div>
+            )}
+            {sections.includes('circleRadius') &&
+                selectedRecord &&
+                unitsPerMeter && (
+                    <div data-section="circleRadius">
+                        <CircleRadiusRow
+                            meters={selectedRecord.width / 2 / unitsPerMeter}
+                            onCommit={(m) =>
+                                applyProperty?.(
+                                    'circleWidth',
+                                    m * 2 * unitsPerMeter
+                                )
                             }
                         />
+                        {ruleNote('circleWidth')}
                     </div>
                 )}
-            </div>
-        ) : null
+            {sections.includes('pointRadius') && (
+                <div data-section="pointRadius">
+                    <NumberRow
+                        title={selectedGroup ? 'Point radius' : 'Radius'}
+                        value={values.pointRadius}
+                        {...POINT_RADIUS_RANGE}
+                        onPreview={handle('pointRadius', { preview: true })}
+                        onCommit={handle('pointRadius')}
+                    />
+                    {ruleNote('pointRadius')}
+                </div>
+            )}
+            {sections.includes('icon') && (
+                <>
+                    <IconPicker value={values.icon} onChange={handle('icon')} />
+                    {ruleNote('icon')}
+                </>
+            )}
+            {sections.includes('iconSize') && values.icon && (
+                <div data-section="iconSize">
+                    <NumberRow
+                        title="Icon size"
+                        value={values.iconSize}
+                        {...ICON_SIZE_RANGE}
+                        onPreview={handle('iconSize', { preview: true })}
+                        onCommit={handle('iconSize')}
+                    />
+                    {ruleNote('iconSize')}
+                </div>
+            )}
+        </div>
+    ) : null
 
     const strokeGroup =
         sections.includes('stroke') ||
         sections.includes('strokeWidth') ||
-        sections.includes('strokeType') ? (
+        sections.includes('strokeType') ||
+        sections.includes('borderColor') ? (
             <div className="pb-3 border-b border-border-panel">
                 {sections.includes('stroke') && (
                     <div data-section="stroke" className="pt-2 px-2">
@@ -599,21 +768,78 @@ const ElementPropertiesToolbar = () => {
                             isExpanded={expandedSection === 'stroke'}
                             onToggleExpand={() => toggleSection('stroke')}
                         />
+                        {ruleNote('stroke')}
                     </div>
                 )}
 
                 {sections.includes('strokeWidth') && (
-                    <StrokeWidthRow
-                        value={values.linewidth}
-                        onChange={handle('linewidth')}
-                    />
+                    <>
+                        <StrokeWidthRow
+                            value={values.linewidth}
+                            onChange={handle('linewidth')}
+                        />
+                        {ruleNote('linewidth')}
+                    </>
                 )}
 
                 {sections.includes('strokeType') && (
-                    <StrokeTypeRow
-                        value={values.strokeType}
-                        onChange={handle('strokeType')}
-                    />
+                    <>
+                        <StrokeTypeRow
+                            value={values.strokeType}
+                            onChange={handle('strokeType')}
+                        />
+                        {ruleNote('strokeType')}
+                    </>
+                )}
+
+                {sections.includes('strokeOpacity') && (
+                    <div data-section="strokeOpacity" className="pt-3 px-2">
+                        <SectionLabel>Stroke opacity</SectionLabel>
+                        <OpacitySlider
+                            idPrefix="stroke-opacity"
+                            label="Stroke opacity"
+                            isMixed={values.strokeOpacity === MIXED}
+                            currentOpacity={
+                                typeof values.strokeOpacity === 'number'
+                                    ? values.strokeOpacity
+                                    : 1
+                            }
+                            handleOnDrag={(arr): void =>
+                                handle('strokeOpacity', { preview: true })(
+                                    arr[0]
+                                )
+                            }
+                            handleOnChange={(arr) =>
+                                handle('strokeOpacity')(arr[0])
+                            }
+                        />
+                        {ruleNote('strokeOpacity')}
+                    </div>
+                )}
+
+                {sections.includes('borderColor') && (
+                    <div data-section="borderColor" className="pt-2 px-2">
+                        <ColorPicker
+                            title="Border"
+                            currentColor={values.borderColor}
+                            onChangeComplete={handle('borderColor')}
+                            isExpanded={expandedSection === 'borderColor'}
+                            onToggleExpand={() => toggleSection('borderColor')}
+                        />
+                        {ruleNote('borderColor')}
+                    </div>
+                )}
+
+                {sections.includes('borderWidth') && (
+                    <>
+                        <StrokeWidthRow
+                            id="border-width-section"
+                            title="Border Width"
+                            value={values.borderWidth}
+                            onChange={handle('borderWidth')}
+                        />
+                        {ruleNote('borderWidth')}
+                    </>
                 )}
             </div>
         ) : null
@@ -666,7 +892,9 @@ const ElementPropertiesToolbar = () => {
 
     const opacityGroup = sections.includes('opacity') ? (
         <div className="pt-3 px-2 pb-3 border-b border-border-panel">
-            <SectionLabel>Opacity</SectionLabel>
+            <SectionLabel>
+                {setKey === 'AREA' ? 'Fill opacity' : 'Opacity'}
+            </SectionLabel>
             <OpacitySlider
                 isMixed={values.opacity === MIXED}
                 currentOpacity={
@@ -677,6 +905,7 @@ const ElementPropertiesToolbar = () => {
                 }
                 handleOnChange={(arr) => handle('opacity')(arr[0])}
             />
+            {ruleNote('opacity')}
         </div>
     ) : null
 

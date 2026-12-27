@@ -18,18 +18,18 @@ const CityCorridorsContent = (): ReactElement => (
         </p>
         <p>
             The trick that keeps a map like this readable is a legend preset.
-            Before you draw, open the Legend panel at the bottom left and click
-            New Legend Preset. Give it a name, say "Sealink Corridor", choose
-            Route under Applies to, and pick the colour and line style it should
-            have. Then draw the corridor with the Route tool, select it, and
-            click Apply next to the preset in the legend. The route takes on the
-            preset's style, and the legend now tells anyone looking at the map
-            what that blue line means. Make one preset per corridor and every
-            line you draw stays consistent with its entry in the legend.
+            Before you draw, open the Data-driven styling panel and click New
+            preset. Give it a name, say "Sealink Corridor", choose Route under
+            Applies to, and pick the colour and line style it should have. Then
+            draw the corridor with the Route tool, select it, and click Apply
+            next to the preset in the legend. The route takes on the preset's
+            style, and the legend now tells anyone looking at the map what that
+            blue line means. Make one preset per corridor and every line you
+            draw stays consistent with its entry in the legend.
         </p>
         <Figure
             src={legendPresetImage}
-            alt="Creating a Sealink Corridor legend preset for routes in Mapcursor, then applying it to a selected route from the Legend panel"
+            alt="Creating a Sealink Corridor legend preset for routes in Mapcursor, then applying it to a selected route from the Data-driven styling panel"
             caption="Create a preset for the corridor, then select a route and click Apply in the legend."
         />
         <p>

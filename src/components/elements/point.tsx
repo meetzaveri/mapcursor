@@ -3,15 +3,13 @@ import type { ReactElement } from 'react'
 import interact from 'interactjs'
 import { useBaseContext } from '../../views/Base/baseContext'
 
-import PointFactory, {
-    getPointLabelNode,
-    pointFontFamilyOf,
-    pointFontSizeOf,
-    pointLabelOf,
-    POINT_CHROME_FLAG,
-    getPointCircle,
-} from '../../factory/point'
+import DiscFactory, { POINT_CHROME_FLAG, getDisc } from '../../factory/disc'
+import { getPointLabelNode, discFontFamilyOf, discFontSizeOf, discLabelOf } from '../../factory/discLabel'
 import getEditComponents from '../utils/editWrapper'
+import { withOverlay } from '../../utils/classification/styleOverlay'
+import { paintElement } from '../../utils/elementPaint'
+import { borderWidthOf, pointRadiusOf } from '../../utils/elementStyle'
+import { groupOpacityOf } from '../../utils/canvasUtils'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
 import { scheduleRender } from '../../utils/renderScheduler'
 import { capCenterOffset } from '../../utils/fontMetrics'
@@ -19,10 +17,11 @@ import { setProperties } from '../../utils/geometry'
 import { isPanMode } from '../../utils/drawModeUtils'
 import { pathHitsSelectionChrome } from '../../utils/canvasChrome'
 import {
+    ELEMENT_RESTYLED_EVENT,
     FONTS_LOADED_EVENT,
     POINT_LABEL_COLOR,
     POINT_LABEL_GAP,
-    POINT_RADIUS,
+    POINT_BORDER_WIDTH,
     TEXT_EDIT_CANCEL_EVENT,
     TEXT_EDIT_COMMIT_EVENT,
     TEXT_EDIT_END_EVENT,
@@ -52,7 +51,7 @@ function Point(props: ElementProps): ReactElement {
     const selectorRef = useRef<ShapeLike>(null)
     const syncSelectorRef = useRef<(() => void) | null>(null)
     const restoreSelectorAfterEditRef = useRef(false)
-    const labelRef = useRef<string>(pointLabelOf(props))
+    const labelRef = useRef<string>(discLabelOf(props))
 
     const two = props.twoJSInstance
     const resist = resolveResist(props)
@@ -61,7 +60,7 @@ function Point(props: ElementProps): ReactElement {
         const prevX = props.x
         const prevY = props.y
 
-        const elementFactory = new PointFactory(two, prevX, prevY, {
+        const elementFactory = new DiscFactory(two, prevX, prevY, {
             ...props,
         })
         const { group } = elementFactory.createElement()
@@ -89,6 +88,8 @@ function Point(props: ElementProps): ReactElement {
         if (initialScale) {
             group.scale = computeCounterScale(initialScale, resist)
         }
+        paintElement(two, group, group.elementData)
+        group.opacity = groupOpacityOf(group.elementData)
 
         two.update()
 
@@ -110,12 +111,23 @@ function Point(props: ElementProps): ReactElement {
             const sel = selectorRef.current
             if (!sel) return
             if (isEditingLabel()) return
-            const half = POINT_RADIUS + SELECTOR_PAD
+            const record = withOverlay(group.elementData)
+            const extraBorder =
+                (borderWidthOf(record) - POINT_BORDER_WIDTH) / 2
+            const half =
+                pointRadiusOf(record) + extraBorder + SELECTOR_PAD
             sel.update(-half, half, -half, half, effectiveScale())
         }
         syncSelectorRef.current = syncSelector
 
         interact(`#${group.id}`).on('click', syncSelector)
+
+        const onRestyled = (e: Event): void => {
+            const detail = (e as CustomEvent<{ id: string }>).detail
+            if (detail?.id !== props.id) return
+            if (selectorRef.current?.areaGroup?.opacity === 1) syncSelector()
+        }
+        window.addEventListener(ELEMENT_RESTYLED_EVENT, onRestyled)
 
         const onGlobalMouseDown = (e: MouseEvent): void => {
             const path: EventTarget[] = e.composedPath ? e.composedPath() : []
@@ -137,7 +149,7 @@ function Point(props: ElementProps): ReactElement {
         const showLabelInput = (): void => {
             if (isPanMode()) return
             const labelNode = getPointLabelNode(group)
-            const circleNode = getPointCircle(group)
+            const circleNode = getDisc(group)
             const circleElem = circleNode?._renderer?.elem as
                 | SVGGraphicsElement
                 | undefined
@@ -149,8 +161,8 @@ function Point(props: ElementProps): ReactElement {
             const groupScale = typeof group.scale === 'number' ? group.scale : 1
             const effScale = sceneScale * groupScale
             const record = group.elementData ?? props
-            const fontFamily = pointFontFamilyOf(record)
-            const baseFontSize = pointFontSizeOf(record) * effScale
+            const fontFamily = discFontFamilyOf(record)
+            const baseFontSize = discFontSizeOf(record) * effScale
             let cssFontSize = baseFontSize
             let lineH = Math.ceil(cssFontSize * 1.4)
 
@@ -316,6 +328,7 @@ function Point(props: ElementProps): ReactElement {
                 handleTriggerTextInput
             )
             window.removeEventListener('mousedown', onGlobalMouseDown)
+            window.removeEventListener(ELEMENT_RESTYLED_EVENT, onRestyled)
             interact(`#${group.id}`).unset()
             groupEl?.removeEventListener('dblclick', showLabelInput)
             document.getElementById(`point-label-input-${props.id}`)?.remove()

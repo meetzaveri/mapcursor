@@ -169,6 +169,7 @@ const MenuDrawer = (): ReactElement => {
         captureBackdrop,
         goToPlace,
         legendPresets,
+        classifications,
         meta,
         geoJsonEditorOpen,
         setGeoJsonEditorOpen,
@@ -277,7 +278,8 @@ const MenuDrawer = (): ReactElement => {
                     viewport,
                     readBackdropConfig(),
                     legendPresets,
-                    metaSet
+                    metaSet,
+                    classifications
                 )
             )
         setShowExportSubmenu(false)
@@ -356,7 +358,7 @@ const MenuDrawer = (): ReactElement => {
                                     onClick={handleLegendClick}
                                 >
                                     <LegendIcon />
-                                    <span>Legend</span>
+                                    <span>Data-driven styling</span>
                                 </button>
                                 <div className="h-px bg-border-panel mx-2 mt-1 mb-1" />
                             </>
@@ -422,6 +424,30 @@ const MenuDrawer = (): ReactElement => {
                                 />
                             </svg>
                             <span>Use cases</span>
+                        </Link>
+
+                        <Link
+                            to={routes.docs}
+                            className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                hover:bg-sidebar rounded cursor-pointer no-underline
+                                transition-colors ease-in-out duration-150"
+                            onClick={(): void => setShowMenu(false)}
+                        >
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 14 14"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <path
+                                    d="M7 3.5C5.5 2.5 3.5 2 1.5 2v9c2 0 4 .5 5.5 1.5C8.5 11.5 10.5 11 12.5 11V2C10.5 2 8.5 2.5 7 3.5zM7 3.5v9"
+                                    stroke="currentColor"
+                                    strokeWidth="1.1"
+                                    strokeLinejoin="round"
+                                />
+                            </svg>
+                            <span>Docs</span>
                         </Link>
 
                         <Link
@@ -533,7 +559,7 @@ const MenuDrawer = (): ReactElement => {
                             >
                                 <span className="flex items-center gap-2.5">
                                     <DownloadIcon />
-                                    <span>Export canvas</span>
+                                    <span>Export data</span>
                                 </span>
                                 <ChevronRightIcon
                                     className="w-3.5 h-3.5"
@@ -594,7 +620,7 @@ const MenuDrawer = (): ReactElement => {
                             >
                                 <span className="flex items-center gap-2.5">
                                     <UploadIcon />
-                                    <span>Import canvas</span>
+                                    <span>Import data</span>
                                 </span>
                                 <ChevronRightIcon
                                     className="w-3.5 h-3.5"

@@ -105,6 +105,8 @@ export const POINT_LABEL_GAP = 5
 export const POINT_COLOR = '#FF5630'
 export const POINT_LABEL_COLOR = '#000'
 
+export const ELEMENT_RESTYLED_EVENT = 'mc:element-restyled'
+
 export const POINT_BORDER_COLOR = '#fff'
 export const POINT_BORDER_WIDTH = 2
 

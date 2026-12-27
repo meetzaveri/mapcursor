@@ -28,8 +28,7 @@ export default class ImageFactory extends Main<ImageProperties> {
         disposeImageNode: () => void
     } {
         const two = this.two
-        const { width, height, ownsImageNode, onImageSettled } =
-            this.properties
+        const { width, height, ownsImageNode, onImageSettled } = this.properties
         const ref = readProperties(this.properties).image
 
         const frame = two.makeRectangle(

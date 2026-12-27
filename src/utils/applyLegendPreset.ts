@@ -2,10 +2,12 @@ import { strokeTypeToDashes, clearDashesOnTwoJSShape } from './misc'
 import { areaFillFor } from './areaFill'
 import { computeCounterScale, isStrokeScaled, resolveResist } from './counterScale'
 import { applyStrokeDashes } from './strokeDashes'
+import { repaintElement } from './elementPaint'
+import { isElementStyleKey } from './elementStyle'
 import { presetStylePatch } from '../types/legend'
 import type { LegendPreset } from '../types/legend'
 import type { ComponentRecord } from '../types/base'
-import { getPointCircle } from '../factory/point'
+import { getDisc } from '../factory/disc'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TwoLike = any
@@ -22,7 +24,7 @@ function paintPresetKey(
     const componentType = elementData?.componentType
     const shape =
         componentType === 'point'
-            ? getPointCircle(group)
+            ? getDisc(group)
             : group?.children?.[0]
     if (!shape) return
 
@@ -85,6 +87,11 @@ function paintPresetKey(
             }
             break
         case 'opacity':
+            if (componentType === 'point' || componentType === 'circle') {
+                if (elementData) elementData.opacity = value
+                if (componentType === 'point') group.opacity = value
+                break
+            }
             if (componentType === 'area') {
                 if (elementData) elementData.opacity = value
                 group.opacity = 1
@@ -98,6 +105,9 @@ function paintPresetKey(
             }
             break
         default:
+            if (elementData && isElementStyleKey(name)) {
+                elementData[name] = value
+            }
             break
     }
 }
@@ -141,6 +151,7 @@ export function applyPresetToElement(
             }
             paintPresetKey(group, twoJSInstance, name, value)
         })
+        repaintElement(twoJSInstance, group)
     }
 
     updateComponentBulkPropertiesInLocalStore(id, patch, skipHistory)

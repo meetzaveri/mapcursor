@@ -81,7 +81,7 @@ async function openEmptyLocal(page) {
 
 async function importDistricts(page) {
     await page.click('[title="Menu"]')
-    await page.getByText('Import canvas').click()
+    await page.getByText('Import data').click()
     const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
         page.getByText('Import GeoJSON').click(),
@@ -114,21 +114,47 @@ const readState = (page) =>
         }
     }, LOCAL_BASE)
 
-// Which preset each district ended up bound to, by its GeoJSON id.
-async function boundByDistrict(page) {
-    const { components, presets } = await readState(page)
-    const byId = new Map(presets.map((p) => [p.id, p]))
-    const out = {}
-    Object.values(components).forEach((r) => {
-        const preset = byId.get(r.legendPresetId)
-        out[r.metadata.properties.sourceFeatureId] = {
-            preset: preset?.name ?? null,
-            stroke: r.stroke,
-            presetStroke: preset?.style.stroke ?? null,
-        }
-    })
-    return out
+// An area's opacity is part of its painted fill.
+const atHalf = (hex) => {
+    const n = parseInt(hex.slice(1), 16)
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},0.5)`
 }
+
+// The fill painted on each district, by its GeoJSON id.
+async function paintedFills(page) {
+    const { components } = await readState(page)
+    const ids = Object.values(components).map((r) => [
+        r.metadata.properties.sourceFeatureId,
+        r.id,
+    ])
+    return page.evaluate(
+        (pairs) =>
+            Object.fromEntries(
+                pairs.map(([name, id]) => {
+                    const g = document.querySelector(
+                        `g[data-component-id="${id}"]`
+                    )
+                    const fills = Array.from(g?.querySelectorAll('path') ?? [])
+                        .map((n) => n.getAttribute('fill'))
+                        .filter((f) => f && !/none|transparent/.test(f))
+                    return [name, fills[0] ?? null]
+                })
+            ),
+        ids
+    )
+}
+
+const ownStyles = async (page) =>
+    Object.values((await readState(page)).components).map(
+        ({ id, stroke, fill, fillColor, opacity, linewidth }) => ({
+            id,
+            stroke,
+            fill,
+            fillColor,
+            opacity,
+            linewidth,
+        })
+    )
 
 async function setBreak(page, index, value) {
     const input = page.getByLabel(`Upper bound of class ${index}`)
@@ -136,70 +162,83 @@ async function setBreak(page, index, value) {
     await input.blur()
 }
 
+async function openWizard(page) {
+    await page
+        .getByRole('button', { name: '+ Add rule' })
+        .first()
+        .click()
+    const wizard = page.getByTestId('rule-wizard')
+    await expect(wizard.getByLabel('Upper bound of class 1')).toBeVisible()
+    return wizard
+}
+
 test.describe('Colour by property', () => {
-    test('a range rule colours every area from its value, and edits restyle them', async ({
+    test('a range rule paints every area, and removing it restores them', async ({
         page,
     }) => {
         await openEmptyLocal(page)
         await importDistricts(page)
+        const own = await ownStyles(page)
+        const fillsBefore = await paintedFills(page)
 
-        await page
-            .getByRole('button', { name: /Colour by property/ })
-            .first()
-            .click()
-        const wizard = page.getByTestId('colour-rule-wizard')
-        await expect(wizard).toBeVisible()
-        await expect(wizard.getByLabel('Property')).toHaveValue(/.+/)
-        await expect(wizard.getByLabel('Upper bound of class 1')).toBeVisible()
-
+        const wizard = await openWizard(page)
         await setBreak(page, 1, 400)
         await setBreak(page, 2, 800)
-        await wizard.getByLabel(/Colour objects with no value/).check()
-        await wizard.getByRole('button', { name: 'Colour objects' }).click()
+        await wizard.getByLabel(/Style objects with no value/).check()
+        await wizard.getByRole('button', { name: 'Add rule', exact: true }).click()
         await expect(wizard).toBeHidden()
 
         await expect
-            .poll(async () => (await boundByDistrict(page)).dense?.preset)
-            .toBe('density: ≥ 800')
-        const bound = await boundByDistrict(page)
-        expect(bound.sparse.preset).toBe('density: < 400')
-        expect(bound.mid.preset).toBe('density: 400 – 800')
-        expect(bound.unknown.preset).toBe('density: no value')
-        Object.values(bound).forEach((b) =>
-            expect(b.stroke).toBe(b.presetStroke)
-        )
-        expect(new Set(Object.values(bound).map((b) => b.stroke)).size).toBe(4)
-
-        const { rules } = await readState(page)
-        expect(rules).toHaveLength(1)
-        expect(rules[0]).toMatchObject({ elementType: 'area', kind: 'range' })
-        expect(rules[0].classes.map((c) => [c.min, c.max])).toEqual([
+            .poll(async () => (await readState(page)).rules.length)
+            .toBe(1)
+        const { rules, presets } = await readState(page)
+        const [rule] = rules
+        expect(presets).toEqual([])
+        expect(rule).toMatchObject({
+            elementType: 'area',
+            kind: 'range',
+            styleKey: 'fillColor',
+        })
+        expect(rule.classes.map((c) => [c.min, c.max])).toEqual([
             [null, 400],
             [400, 800],
             [800, null],
         ])
+        const [low, middle, high] = rule.classes.map((c) => c.styleValue)
+        await expect
+            .poll(() => paintedFills(page))
+            .toEqual({
+                sparse: atHalf(low),
+                mid: atHalf(middle),
+                dense: atHalf(high),
+                unknown: atHalf(rule.fallbackValue),
+            })
+        expect(new Set([low, middle, high, rule.fallbackValue]).size).toBe(4)
+        expect(await ownStyles(page)).toEqual(own)
 
-        const legend = page.locator(`[data-classification-id="${rules[0].id}"]`)
+        const legend = page.locator(`[data-classification-id="${rule.id}"]`)
         await expect(legend.getByText('400 – 800')).toBeVisible()
         await expect(legend.getByText('No value')).toBeVisible()
 
-        // Move the top break above "dense": it drops a class, keeping preset ids.
-        const presetOfDense = rules[0].classes[2].presetId
+        // Move the top break above "dense": it drops a class.
         await legend.hover()
-        await legend.getByRole('button', { name: /Edit colour rule/ }).click()
+        await legend.getByRole('button', { name: /Edit rule/ }).click()
         await expect(wizard.getByLabel('Upper bound of class 2')).toHaveValue(
             '800'
         )
         await setBreak(page, 2, 1000)
         await wizard.getByRole('button', { name: 'Save rule' }).click()
         await expect
-            .poll(async () => (await boundByDistrict(page)).dense?.preset)
-            .toBe('density: 400 – 1,000')
-        const after = await readState(page)
-        expect(after.rules[0].classes[2].presetId).toBe(presetOfDense)
-        expect(after.presets.find((p) => p.id === presetOfDense).name).toBe(
-            'density: ≥ 1,000'
-        )
+            .poll(async () => (await paintedFills(page)).dense)
+            .toBe(atHalf(middle))
+        expect((await readState(page)).rules.map((r) => r.id)).toEqual([
+            rule.id,
+        ])
+
+        await legend.hover()
+        await legend.getByRole('button', { name: /Remove rule/ }).click()
+        await expect.poll(() => paintedFills(page)).toEqual(fillsBefore)
+        expect((await readState(page)).rules).toEqual([])
     })
 
     test('a changed value moves its object to the matching class', async ({
@@ -207,28 +246,23 @@ test.describe('Colour by property', () => {
     }) => {
         await openEmptyLocal(page)
         await importDistricts(page)
-        const strokeBefore = Object.values(
-            (await readState(page)).components
-        ).find(
-            (r) => r.metadata.properties.sourceFeatureId === 'unknown'
-        ).stroke
-        await page
-            .getByRole('button', { name: /Colour by property/ })
-            .first()
-            .click()
-        const wizard = page.getByTestId('colour-rule-wizard')
+        const unknownBefore = (await paintedFills(page)).unknown
+        const wizard = await openWizard(page)
         await setBreak(page, 1, 400)
         await setBreak(page, 2, 800)
-        await wizard.getByRole('button', { name: 'Colour objects' }).click()
+        await wizard.getByRole('button', { name: 'Add rule', exact: true }).click()
         await expect(wizard).toBeHidden()
         await expect
-            .poll(async () => (await boundByDistrict(page)).sparse?.preset)
-            .toBe('density: < 400')
-
+            .poll(async () => (await readState(page)).rules.length)
+            .toBe(1)
+        const [low, , high] = (await readState(page)).rules[0].classes.map(
+            (c) => c.styleValue
+        )
+        await expect
+            .poll(async () => (await paintedFills(page)).sparse)
+            .toBe(atHalf(low))
         // No value and no fallback: the rule leaves it exactly as imported.
-        const unknown = (await boundByDistrict(page)).unknown
-        expect(unknown.preset).toBeNull()
-        expect(unknown.stroke).toBe(strokeBefore)
+        expect((await paintedFills(page)).unknown).toBe(unknownBefore)
 
         const sparseId = await page.evaluate(() => {
             const draft = JSON.parse(
@@ -259,15 +293,13 @@ test.describe('Colour by property', () => {
         await page.getByRole('button', { name: 'Save', exact: true }).click()
 
         await expect
-            .poll(async () => (await boundByDistrict(page)).sparse?.preset)
-            .toBe('density: ≥ 800')
-        const bound = await boundByDistrict(page)
-        expect(bound.sparse.stroke).toBe(bound.dense.stroke)
+            .poll(async () => (await paintedFills(page)).sparse)
+            .toBe(atHalf(high))
 
         // Undoing the value edit puts it back in its old class.
         await triggerUndoKeyboard(page)
         await expect
-            .poll(async () => (await boundByDistrict(page)).sparse?.preset)
-            .toBe('density: < 400')
+            .poll(async () => (await paintedFills(page)).sparse)
+            .toBe(atHalf(low))
     })
 })

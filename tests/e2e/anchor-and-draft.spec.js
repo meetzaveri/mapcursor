@@ -107,7 +107,7 @@ test.describe('the map anchor', () => {
             components: { k1: { ...POINT, id: 'k1', baseId: 'file-base' } },
         }
         await page.click('[title="Menu"]')
-        await page.getByText('Import canvas').click()
+        await page.getByText('Import data').click()
         const [chooser] = await Promise.all([
             page.waitForEvent('filechooser'),
             page.getByText('Import JSON').click(),

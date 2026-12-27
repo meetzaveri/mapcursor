@@ -8,6 +8,8 @@ import { reflowTextForShape } from './shapeTextFit'
 import { isFontReady, runWhenFontReady } from './fontLoading'
 import { scheduleRender } from './renderScheduler'
 import { areaOpacityOf } from './areaFill'
+import { withOverlay } from './classification/styleOverlay'
+import { pickElementStyle } from './elementStyle'
 import type { ComponentMetadata } from '../types/base'
 import {
     geometryCenter,
@@ -74,7 +76,7 @@ export function groupOpacityOf(
 ): number {
     if (record?.componentType === 'circle') return 1
     if (record?.componentType === 'area') return 1
-    return readOpacity(record)
+    return readOpacity(withOverlay(record))
 }
 
 export function clientToSurface(
@@ -166,6 +168,7 @@ export function cloneElementData(
         stroke: src.stroke,
         strokeType: src.strokeType,
         ...(src.fillType != null ? { fillType: src.fillType } : {}),
+        ...pickElementStyle(src),
         linewidth: src.linewidth,
         textColor: src.textColor,
         opacity: readOpacity(src),

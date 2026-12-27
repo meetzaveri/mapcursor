@@ -112,7 +112,7 @@ export interface UseMetaPropertiesApi {
     mergeIncoming: (
         incoming: MetaPropertySet,
         objectIdMap: ReadonlyMap<string, string>
-    ) => Promise<void>
+    ) => Promise<Map<string, string>>
     readLocalSet: () => MetaPropertySet
     exportSet: () => Promise<MetaPropertySet>
     persistToBase: (
@@ -674,9 +674,9 @@ export function useMetaProperties({
         async (
             incoming: MetaPropertySet,
             objectIdMap: ReadonlyMap<string, string>
-        ): Promise<void> => {
+        ): Promise<Map<string, string>> => {
             const isShared = isPersistedRef.current
-            const { addedProperties, values } = mergeMetaSets(
+            const { addedProperties, values, propertyIdMap } = mergeMetaSets(
                 metaPropertiesRef.current,
                 incoming,
                 {
@@ -687,7 +687,9 @@ export function useMetaProperties({
                         : undefined,
                 }
             )
-            if (addedProperties.length === 0 && values.length === 0) return
+            if (addedProperties.length === 0 && values.length === 0) {
+                return propertyIdMap
+            }
             if (isShared) {
                 if (addedProperties.length > 0) {
                     await client.mutate({
@@ -709,6 +711,7 @@ export function useMetaProperties({
                 isShared ? undefined : [...localValuesRef.current, ...values]
             )
             bumpValues()
+            return propertyIdMap
         },
         [baseId, bumpValues, client, commit, isPersistedRef]
     )

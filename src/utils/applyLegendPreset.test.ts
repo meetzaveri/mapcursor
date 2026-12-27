@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { applyPresetToElement } from './applyLegendPreset'
-import { POINT_CHROME_FLAG } from '../factory/point'
+import { POINT_CHROME_FLAG } from '../factory/disc'
 import type { LegendPreset } from '../types/legend'
 
 const preset = (elementType: LegendPreset['elementType']): LegendPreset => ({

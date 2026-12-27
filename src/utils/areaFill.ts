@@ -172,10 +172,16 @@ export function areaFillFor(
     two: TwoLike,
     stroke: string | null | undefined,
     fillType: unknown,
-    record: (GeometrySource & { opacity?: number | null }) | null | undefined
+    record:
+        | (GeometrySource & {
+              opacity?: number | null
+              fillColor?: string | null
+          })
+        | null
+        | undefined
 ): string {
     const type = normalizeAreaFillType(fillType)
-    const colour = stroke || '#A32D2D'
+    const colour = record?.fillColor || stroke || '#A32D2D'
     const alpha = areaOpacityOf(record)
     if (type === 'solid') return strokeToAreaFill(colour, alpha)
     const id = ensurePattern(two, type, colour, areaHatchStep(record), alpha)

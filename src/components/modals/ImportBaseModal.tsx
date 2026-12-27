@@ -37,7 +37,7 @@ export default function ImportBaseModal({
                 {error ? (
                     <>
                         <h2 className="text-lg font-semibold mb-2">
-                            Couldn’t import canvas
+                            Couldn’t import data
                         </h2>
                         <p className="text-sm text-neutrals-n700 mb-4">
                             {error}
@@ -60,7 +60,7 @@ export default function ImportBaseModal({
                 ) : (
                     <>
                         <h2 className="text-lg font-semibold mb-2">
-                            Import canvas
+                            Import data
                         </h2>
                         <p className="text-sm text-neutrals-n700 mb-1">
                             Found {valid} element{valid === 1 ? '' : 's'} in

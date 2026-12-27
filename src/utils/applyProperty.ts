@@ -1,12 +1,25 @@
 import { strokeTypeToDashes, clearDashesOnTwoJSShape } from './misc'
 import { getShapeTextNodes } from './canvasUtils'
-import { getPointCircle, getPointLabelNode } from '../factory/point'
+import { getDisc } from '../factory/disc'
+import {
+    buildCircleLabel,
+    circleLabelOptions,
+    getCircleLabelNodes,
+    getPointLabelNode,
+} from '../factory/discLabel'
 import { POINT_LABEL_SIZES } from '../constants/misc'
 import { capCenterOffset } from '../utils/fontMetrics'
 import { readProperties, setProperties } from './geometry'
 import { lineHeightFor } from './textLayout'
 import { rescaleTextSizeForResist } from './textResistToggle'
 import { applyStrokeDashes } from './strokeDashes'
+import { paintElement, repaintElement } from './elementPaint'
+import {
+    isElementStyleKey,
+    isPaintedType,
+    supportsStyleKey,
+} from './elementStyle'
+import type { ElementStyleKey } from './elementStyle'
 import { areaFillFor, areaFillTypeToDb } from './areaFill'
 import { LEGEND_STYLE_KEYS } from '../types/legend'
 import {
@@ -19,14 +32,6 @@ import {
     isStrokeScaled,
     resolveResist,
 } from './counterScale'
-import {
-    buildCircleLabel,
-    circleLabelColorOf,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-    circleLabelOf,
-    getCircleLabelNodes,
-} from '../factory/circleLabel'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TwoLike = any
@@ -42,6 +47,8 @@ type PropertyKey =
     | 'strokeType'
     | 'fillType'
     | 'opacity'
+    | ElementStyleKey
+    | 'circleWidth'
     | 'textColor'
     | 'textSize'
     | 'textFontFamily'
@@ -189,13 +196,50 @@ export function createApplyProperty(deps: ApplyPropertyDeps) {
             return
         }
 
+        if (isElementStyleKey(propertyKey)) {
+            const group = selectedComponent?.group?.data
+            const record = group?.elementData
+            if (!supportsStyleKey(record?.componentType, propertyKey)) return
+            if (opts?.preview) {
+                paintElement(twoJSInstance, group, {
+                    ...record,
+                    [propertyKey]: value,
+                })
+            } else {
+                record[propertyKey] = value
+                repaintElement(twoJSInstance, group)
+                updateComponentBulkPropertiesInLocalStore(id, {
+                    [propertyKey]: value,
+                })
+            }
+            twoJSInstance?.update()
+            return
+        }
+
+        if (propertyKey === 'circleWidth') {
+            const group = selectedComponent?.group?.data
+            const record = group?.elementData
+            if (record?.componentType !== 'circle' || !(value > 0)) return
+            const disc = group.children?.[0]
+            if (disc) disc.width = disc.height = value
+            record.width = record.height = value
+            buildCircleLabel(twoJSInstance, group, circleLabelOptions(record))
+            paintElement(twoJSInstance, group, record)
+            updateComponentBulkPropertiesInLocalStore(id, {
+                width: value,
+                height: value,
+            })
+            twoJSInstance?.update()
+            return
+        }
+
         const pointGroup = selectedComponent?.group?.data
         if (
             pointGroup?.elementData?.componentType === 'point' &&
             (propertyKey === 'fill' || propertyKey === 'stroke')
         ) {
             const elementData = pointGroup.elementData
-            const circle = getPointCircle(pointGroup)
+            const circle = getDisc(pointGroup)
             if (circle) circle.fill = value
             if (!opts?.preview) {
                 const patch = setProperties(elementData, {
@@ -209,6 +253,7 @@ export function createApplyProperty(deps: ApplyPropertyDeps) {
                     stroke: value,
                     ...patch,
                 })
+                paintElement(twoJSInstance, pointGroup, elementData)
             }
             twoJSInstance?.update()
             return
@@ -287,13 +332,11 @@ export function createApplyProperty(deps: ApplyPropertyDeps) {
                 if (metadata) elementData.metadata = metadata
                 updateComponentBulkPropertiesInLocalStore(id, patch)
             }
-            const rebuilt = buildCircleLabel(twoJSInstance, circleGroup, {
-                text: circleLabelOf({ metadata }),
-                fontFamily: circleLabelFontFamilyOf({ metadata }),
-                fontSize: circleLabelFontSizeOf({ metadata }),
-                color: circleLabelColorOf(elementData),
-                width: elementData.width ?? 100,
-            })
+            const rebuilt = buildCircleLabel(
+                twoJSInstance,
+                circleGroup,
+                circleLabelOptions({ ...elementData, metadata })
+            )
             if (rebuilt) {
                 rebuilt.scale = circleLabelScale(
                     elementData,
@@ -458,6 +501,18 @@ export function createApplyProperty(deps: ApplyPropertyDeps) {
             }
         }
 
+        if (isPaintedType(elementType)) {
+            const group = selectedComponent?.group?.data
+            if (opts?.preview) {
+                paintElement(
+                    twoJSInstance,
+                    group,
+                    propertyKey === 'opacity'
+                        ? { ...elementData, opacity: value }
+                        : elementData
+                )
+            } else repaintElement(twoJSInstance, group)
+        }
         twoJSInstance?.update()
     }
 }

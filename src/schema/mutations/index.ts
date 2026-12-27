@@ -47,6 +47,8 @@ import type {
     DeleteMetaValueByCellMutationVariables,
     SaveClassificationMutation,
     SaveClassificationMutationVariables,
+    ReorderClassificationsMutation,
+    ReorderClassificationsMutationVariables,
     DeleteClassificationMutation,
     DeleteClassificationMutationVariables,
     InsertBulkClassificationsMutation,
@@ -410,7 +412,8 @@ export const SAVE_CLASSIFICATION: TypedDocumentNode<
                 update_columns: [
                     propertyId
                     kind
-                    fallbackPresetId
+                    styleKey
+                    fallbackValue
                     datasetId
                     position
                     updatedAt
@@ -426,6 +429,19 @@ export const SAVE_CLASSIFICATION: TypedDocumentNode<
             affected_rows
         }
         classes: insert_legends_classificationClass(objects: $classes) {
+            affected_rows
+        }
+    }
+`
+
+export const REORDER_CLASSIFICATIONS: TypedDocumentNode<
+    ReorderClassificationsMutation,
+    ReorderClassificationsMutationVariables
+> = gql`
+    mutation reorderClassifications(
+        $updates: [legends_classification_updates!]!
+    ) {
+        update_legends_classification_many(updates: $updates) {
             affected_rows
         }
     }

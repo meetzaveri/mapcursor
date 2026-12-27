@@ -1,4 +1,8 @@
 import type { LegendPresetType } from './legend'
+import type {
+    RuleStyleKey,
+    StyleValue,
+} from '../utils/classification/ruleStyles'
 
 export type ClassificationKind = 'range' | 'category'
 
@@ -6,21 +10,24 @@ export type ClassificationKind = 'range' | 'category'
 // Category: `value` must equal the object's value as text.
 export interface ClassificationClass {
     id: string
-    presetId: string | null
     position: number
     min: number | null
     max: number | null
     value: string | null
     label: string | null
+    styleValue: StyleValue | null
 }
 
+// One rule drives one style of one element type. It paints over the
+// object's own style and is never written to the object.
 export interface Classification {
     id: string
     baseId: string | null
     propertyId: string
     elementType: LegendPresetType
     kind: ClassificationKind
-    fallbackPresetId: string | null
+    styleKey: RuleStyleKey
+    fallbackValue: StyleValue | null
     datasetId: string | null
     position: number
     createdBy: string | null

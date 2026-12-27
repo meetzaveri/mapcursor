@@ -8,15 +8,7 @@ import { isPanMode } from '../../utils/drawModeUtils'
 import { lineHeightFor } from '../../utils/textLayout'
 import { setProperties } from '../../utils/geometry'
 import { followEditorAnchor } from '../../utils/editorAnchor'
-import {
-    buildCircleLabel,
-    circleLabelColorOf,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-    circleLabelOf,
-    circleWrapWidth,
-    getCircleLabelGroup,
-} from '../../factory/circleLabel'
+import { buildCircleLabel, circleLabelColorOf, discFontFamilyOf, discFontSizeOf, discLabelOf, circleWrapWidth, getCircleLabelGroup } from '../../factory/discLabel'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ShapeLike = any
@@ -60,10 +52,10 @@ export function openCircleLabelEditor({
     const effScale = sceneScale * labelScale
 
     const record = group.elementData ?? {}
-    const fontFamily = circleLabelFontFamilyOf(record)
-    const fontSize = circleLabelFontSizeOf(record)
+    const fontFamily = discFontFamilyOf(record)
+    const fontSize = discFontSizeOf(record)
     const fontColor = circleLabelColorOf(record)
-    const valueAtOpen = circleLabelOf(record)
+    const valueAtOpen = discLabelOf(record)
 
     const baseFontSize = fontSize * effScale
     const baseLineH = lineHeightFor(fontSize) * effScale
@@ -176,8 +168,8 @@ export function openCircleLabelEditor({
 
         const rebuilt = buildCircleLabel(two, group, {
             text: value,
-            fontFamily: circleLabelFontFamilyOf(group.elementData ?? record),
-            fontSize: circleLabelFontSizeOf(group.elementData ?? record),
+            fontFamily: discFontFamilyOf(group.elementData ?? record),
+            fontSize: discFontSizeOf(group.elementData ?? record),
             color: circleLabelColorOf(group.elementData ?? record),
             width: group.elementData?.width ?? record.width ?? 100,
         })

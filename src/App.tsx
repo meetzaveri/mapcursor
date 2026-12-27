@@ -11,6 +11,7 @@ import {
     UseCasesViewContainer,
     UseCaseDetailViewContainer,
 } from './views/UseCases'
+import { DocsViewContainer, DocDetailViewContainer } from './views/Docs'
 import MapcursorLoader from './components/common/mapcursorLoader'
 
 import routes from './routes'
@@ -83,6 +84,14 @@ class App extends Component {
                                 <Route
                                     path={routes.useCase}
                                     element={<UseCaseDetailViewContainer />}
+                                />
+                                <Route
+                                    path={routes.docs}
+                                    element={<DocsViewContainer />}
+                                />
+                                <Route
+                                    path={routes.doc}
+                                    element={<DocDetailViewContainer />}
                                 />
                             </Routes>
                         </div>

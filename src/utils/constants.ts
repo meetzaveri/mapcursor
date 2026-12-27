@@ -9,7 +9,7 @@ import EraserIcon from '../wireframeAssets/eraser.svg?react'
 import PanIcon from '../assets/pan.svg?react'
 
 import PointIcon from '../wireframeAssets/point.svg?react'
-import PolygonIcon from '../wireframeAssets/polygon.svg?react'
+import AreaIcon from '../wireframeAssets/area.svg?react'
 import PolylineIcon from '../wireframeAssets/polyline.svg?react'
 import ImageIcon from '../wireframeAssets/image.svg?react'
 
@@ -182,7 +182,7 @@ export const staticPrimaryElementData: PrimarySection[] = [
                     {
                         elementName: 'area',
                         elementDisplayName: 'Area',
-                        elementIcon: PolygonIcon,
+                        elementIcon: AreaIcon,
                     },
                     {
                         elementName: 'circle',

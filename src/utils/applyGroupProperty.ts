@@ -1,6 +1,9 @@
 import type { MutableRefObject } from 'react'
 import { strokeTypeToDashes, clearDashesOnTwoJSShape } from './misc'
 import { isStrokeScaled } from './counterScale'
+import { paintElement, repaintElement } from './elementPaint'
+import { isElementStyleKey, isPaintedType } from './elementStyle'
+import { groupStylePatch } from './groupElementStyle'
 import { applyStrokeDashes } from './strokeDashes'
 import {
     applyShapeText,
@@ -18,12 +21,7 @@ import {
     setGeometry,
     setProperties,
 } from './geometry'
-import {
-    buildCircleLabel,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-    circleLabelOf,
-} from '../factory/circleLabel'
+import { buildCircleLabel, circleLabelOptions } from '../factory/discLabel'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TwoLike = any
@@ -199,7 +197,7 @@ export function createApplyGroupProperty(deps: ApplyGroupPropertyDeps) {
         if (!Array.isArray(children) || children.length === 0) return
 
         const acceptSet = ACCEPTS[propertyKey as GroupPropertyKey]
-        if (!acceptSet) return
+        if (!acceptSet && !isElementStyleKey(propertyKey)) return
 
         const batchEntries: HistoryBatchEntry[] = []
 
@@ -212,6 +210,7 @@ export function createApplyGroupProperty(deps: ApplyGroupPropertyDeps) {
             keys.forEach((k) => {
                 let v = current[k]
                 if (v === undefined && k === 'opacity') v = readOpacity(current)
+                if (v === undefined && (k === 'legendPresetId' || isElementStyleKey(k))) v = null
                 if (v !== undefined) prev[k] = v
             })
             return prev
@@ -243,12 +242,50 @@ export function createApplyGroupProperty(deps: ApplyGroupPropertyDeps) {
 
         children.forEach((child) => {
             const type = child?.componentType
-            if (!type || !acceptSet.has(type)) return
             const id = child?.id
-            if (!id) return
+            if (!type || !id) return
 
             const sceneEl = findSceneElement(twoJSInstance, id)
             const coreObj = findVisibleCoreObject(selectedGroup, id)
+
+            const patch = isPaintedType(type)
+                ? groupStylePatch(
+                      { ...child, ...sceneEl?.elementData },
+                      propertyKey,
+                      value
+                  )
+                : null
+            if (patch) {
+                // The scene element stays hidden under the group's copy, so
+                // only the copy shows a point's group-level opacity.
+                if (coreObj && type === 'point' && 'opacity' in patch) {
+                    coreObj.opacity = value
+                }
+                if (opts?.preview) {
+                    if (coreObj) {
+                        paintElement(twoJSInstance, coreObj, {
+                            ...child,
+                            ...patch,
+                        })
+                    }
+                    return
+                }
+                const unbinds = !!(
+                    sceneEl?.elementData?.legendPresetId ?? child.legendPresetId
+                )
+                const bulkObj = unbinds
+                    ? { ...patch, legendPresetId: null }
+                    : patch
+                ;[sceneEl, coreObj].forEach((node) => {
+                    if (!node?.elementData) return
+                    Object.assign(node.elementData, bulkObj)
+                    repaintElement(twoJSInstance, node)
+                })
+                Object.assign(child, bulkObj)
+                recordChild(id, bulkObj)
+                return
+            }
+            if (!acceptSet?.has(type)) return
             const strokeScaled = isStrokeScaled(child)
 
             if (
@@ -353,13 +390,10 @@ export function createApplyGroupProperty(deps: ApplyGroupPropertyDeps) {
                     if (sceneEl?.elementData)
                         sceneEl.elementData.textColor = value
                     child.textColor = value
-                    const opts = {
-                        text: circleLabelOf({ metadata: meta }),
-                        fontFamily: circleLabelFontFamilyOf({ metadata: meta }),
-                        fontSize: circleLabelFontSizeOf({ metadata: meta }),
-                        color: value,
-                        width: width ?? 100,
-                    }
+                    const opts = circleLabelOptions(
+                        { metadata: meta, textColor: value },
+                        width ?? 100
+                    )
                     if (sceneEl) buildCircleLabel(twoJSInstance, sceneEl, opts)
                     if (coreObj) buildCircleLabel(twoJSInstance, coreObj, opts)
                     recordChild(id, { textColor: value })
@@ -424,16 +458,15 @@ export function createApplyGroupProperty(deps: ApplyGroupPropertyDeps) {
                         child.metadata = updatedMeta
                     }
                     const width = sceneEl?.elementData?.width ?? child?.width
-                    const opts = {
-                        text: circleLabelOf({ metadata: updatedMeta }),
-                        fontFamily: circleLabelFontFamilyOf({
+                    const opts = circleLabelOptions(
+                        {
                             metadata: updatedMeta,
-                        }),
-                        fontSize: circleLabelFontSizeOf({
-                            metadata: updatedMeta,
-                        }),
-                        width: width ?? 100,
-                    }
+                            textColor:
+                                sceneEl?.elementData?.textColor ??
+                                child?.textColor,
+                        },
+                        width ?? 100
+                    )
                     if (sceneEl) buildCircleLabel(twoJSInstance, sceneEl, opts)
                     if (coreObj) buildCircleLabel(twoJSInstance, coreObj, opts)
                     recordChild(id, patch)

@@ -49,7 +49,7 @@ function niceRound(value: number, span: number): number {
     return Math.round(value * f) / f
 }
 
-type NewClass = Omit<ClassificationClass, 'id'>
+type NewClass = Omit<ClassificationClass, 'id' | 'styleValue'>
 
 // Equal intervals over the data's range. The first and last classes are
 // open-ended, so values added later still land in a class.
@@ -65,7 +65,6 @@ export function equalIntervalClasses(
     if (span === 0 || count === 1) {
         return [
             {
-                presetId: null,
                 position: 0,
                 min: null,
                 max: null,
@@ -81,7 +80,6 @@ export function equalIntervalClasses(
             breaks.push(b)
     }
     return [null, ...breaks].map((lower, i) => ({
-        presetId: null,
         position: i,
         min: lower,
         max: breaks[i] ?? null,
@@ -102,7 +100,6 @@ export function categoryClasses(values: readonly unknown[]): NewClass[] {
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, MAX_CATEGORY_CLASSES)
         .map(([value], position) => ({
-            presetId: null,
             position,
             min: null,
             max: null,

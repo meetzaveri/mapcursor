@@ -203,7 +203,7 @@ test.describe('image elements', () => {
         const assetId = record.metadata.properties.image.assetId
 
         await page.click('[title="Menu"]')
-        await page.getByText('Export canvas').click()
+        await page.getByText('Export data').click()
         const [download] = await Promise.all([
             page.waitForEvent('download'),
             page.getByText('Export as JSON').click(),

@@ -97,13 +97,14 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
             propertyId
             elementType
             kind
-            fallbackPresetId
+            styleKey
+            fallbackValue
             datasetId
             position
             createdBy
             classes(order_by: { position: asc }) {
                 id
-                presetId
+                styleValue
                 position
                 min
                 max
@@ -117,6 +118,8 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
         ) {
             id
             componentType
+            origin
+            datasetId
             legendPresetId
             zoomResistant
             children
@@ -136,6 +139,13 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
             fillType
             textColor
             opacity
+            fillColor
+            strokeOpacity
+            borderColor
+            borderWidth
+            pointRadius
+            icon
+            iconSize
             position
         }
     }

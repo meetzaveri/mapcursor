@@ -5,6 +5,8 @@ import { useBaseContext } from '../../views/Base/baseContext'
 import AreaFactory from '../../factory/area'
 import { applyEvenOddFill } from '../../factory/ringPath'
 import { isMultiRing, readGeometry } from '../../utils/geometry'
+import { overlayOf } from '../../utils/classification/styleOverlay'
+import { paintElement } from '../../utils/elementPaint'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
 import { applyStrokeDashes } from '../../utils/strokeDashes'
 import { scheduleRender } from '../../utils/renderScheduler'
@@ -78,11 +80,7 @@ function Area(props: ElementProps): ReactElement {
 
             const initialScale =
                 (zuiInBase as ShapeLike)?.zui?.scale ?? two?.scene?.scale
-            if (initialScale) {
-                path.linewidth =
-                    baseLinewidth * computeCounterScale(initialScale, resist)
-            }
-            applyStrokeDashes(path, props.strokeType, initialScale ?? 1)
+            paintElement(two, group, group.elementData, initialScale ?? 1)
 
             two.update()
             if (multiRing) applyEvenOddFill(path)
@@ -125,11 +123,17 @@ function Area(props: ElementProps): ReactElement {
             if (!group || !path) return
             const scale = (e as CustomEvent<{ scale: number }>).detail?.scale
             if (!scale) return
-            const base = group.elementData?.linewidth ?? baseLinewidth
+            const styles = overlayOf(group.elementData?.id)?.styles
+            const base =
+                (styles?.strokeWidth as number | undefined) ??
+                group.elementData?.linewidth ??
+                baseLinewidth
             path.linewidth = base * computeCounterScale(scale, resist)
             applyStrokeDashes(
                 path,
-                group.elementData?.strokeType ?? props.strokeType,
+                (styles?.strokeType as string | undefined) ??
+                    group.elementData?.strokeType ??
+                    props.strokeType,
                 scale
             )
             scheduleRender(two)

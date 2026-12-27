@@ -9,7 +9,9 @@ import type { LegendPresetInput } from '../hooks/useLegendPresets'
 import type { UseMetaPropertiesApi } from '../hooks/useMetaProperties'
 import type { PropertyValue } from '../hooks/usePropertyValuesLoader'
 import type { Classification } from './classification'
-import type { ColourRuleDraft } from '../utils/classification/colourRule'
+import type { RuleDraft } from '../utils/classification/ruleDraft'
+import type { Overlays } from '../utils/classification/styleOverlay'
+import type { RuleWizardApi } from '../hooks/useRuleWizard'
 
 export type SurfacePosition = [number, number]
 
@@ -49,6 +51,13 @@ export interface ComponentRecord {
     fillType?: string | null
     textColor: string | null
     opacity?: number | null
+    fillColor?: string | null
+    strokeOpacity?: number | null
+    borderColor?: string | null
+    borderWidth?: number | null
+    pointRadius?: number | null
+    icon?: string | null
+    iconSize?: number | null
     legendPresetId?: string | null
     baseId: string | null
     baseName: string | null
@@ -161,8 +170,15 @@ export interface BaseContextValue {
     legendPresetCounts: Record<string, number>
 
     classifications: Classification[]
-    saveColourRule: (draft: ColourRuleDraft) => Promise<void>
-    removeColourRule: (id: string) => Promise<void>
+    saveRule: (draft: RuleDraft) => Promise<void>
+    // Takes every rule id, highest priority first.
+    reorderRules: (ids: readonly string[]) => Promise<void>
+    ruleWizard: RuleWizardApi
+    // Which rules set what on each object.
+    ruleOverlays: Overlays
+    removeRule: (id: string) => Promise<void>
+    // Objects per class id, and per rule id for those matching no class.
+    ruleCounts: ReadonlyMap<string, number>
     loadPropertyValues: (propertyId: string) => Promise<PropertyValue[]>
 
     meta: UseMetaPropertiesApi

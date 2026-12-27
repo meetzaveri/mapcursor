@@ -15,6 +15,8 @@ export interface OpacitySliderProps {
     handleOnDrag: (values: number[]) => void
     currentOpacity?: number
     isMixed?: boolean
+    idPrefix?: string
+    label?: string
 }
 
 const OpacitySlider = ({
@@ -23,6 +25,8 @@ const OpacitySlider = ({
     handleOnDrag,
     currentOpacity,
     isMixed = false,
+    idPrefix = 'slider',
+    label = 'Opacity',
 }: OpacitySliderProps): ReactElement => {
     const [values, setValues] = useState<number[]>([1])
     const [interacted, setInteracted] = useState(false)
@@ -70,7 +74,7 @@ const OpacitySlider = ({
                 <div className="pl-1 pr-1" style={{ position: 'relative' }}>
                     <div
                         ref={rangerRef}
-                        id="slider-main"
+                        id={`${idPrefix}-main`}
                         className="mt-2"
                         style={{
                             position: 'relative',
@@ -94,7 +98,8 @@ const OpacitySlider = ({
                                 i
                             ) => (
                                 <button
-                                    id="slider-handle"
+                                    id={`${idPrefix}-handle`}
+                                    aria-label={label}
                                     key={i}
                                     onKeyDown={onKeyDownHandler}
                                     onMouseDown={onMouseDownHandler}

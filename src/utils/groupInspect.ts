@@ -1,3 +1,6 @@
+import { isElementStyleKey, isPaintedType } from './elementStyle'
+import { groupStyleValue } from './groupElementStyle'
+import type { ElementStyleKey } from './elementStyle'
 import { readProperties } from './geometry'
 import type { ComponentMetadata } from '../types/base'
 
@@ -23,6 +26,7 @@ type InspectableProperty =
     | 'textColor'
     | 'textSize'
     | 'textFontFamily'
+    | ElementStyleKey
 
 interface ChildMetadata {
     opacity?: number
@@ -60,7 +64,10 @@ interface DefaultsForInspect {
     defaultTextFontFamily: string
 }
 
-const ACCEPTS: Record<InspectableProperty, Set<string>> = {
+const ACCEPTS: Record<
+    Exclude<InspectableProperty, ElementStyleKey>,
+    Set<string>
+> = {
     fill: new Set(['rectangle', 'circle', 'diamond', 'frame']),
     stroke: new Set([
         'rectangle',
@@ -144,6 +151,20 @@ function readChildValue(child: ChildEntry, key: InspectableProperty): unknown {
     }
 }
 
+const NOT_APPLICABLE = Symbol('not applicable')
+
+function readMemberValue(child: ChildEntry, key: InspectableProperty): unknown {
+    const isTextKey = key.startsWith('text')
+    if (isPaintedType(child.componentType) && !isTextKey) {
+        const value = groupStyleValue(child, key)
+        return value === undefined ? NOT_APPLICABLE : value
+    }
+    if (isElementStyleKey(key)) return NOT_APPLICABLE
+    return ACCEPTS[key].has(String(child.componentType))
+        ? readChildValue(child, key)
+        : NOT_APPLICABLE
+}
+
 function valueKey(v: unknown): string {
     if (v === undefined) return 'undefined'
     if (v === null) return 'null'
@@ -158,8 +179,6 @@ export function inspectGroup(
 ): unknown {
     const children = selectedGroup?.elementData?.children
     if (!Array.isArray(children) || children.length === 0) return null
-    const acceptSet = ACCEPTS[propertyKey]
-    if (!acceptSet) return null
 
     let firstValue: unknown
     let firstKey: string | undefined
@@ -167,8 +186,8 @@ export function inspectGroup(
     for (let i = 0; i < children.length; i++) {
         const c = children[i]
         if (!c) continue
-        if (!acceptSet.has(String(c.componentType))) continue
-        const v = readChildValue(c, propertyKey)
+        const v = readMemberValue(c, propertyKey)
+        if (v === NOT_APPLICABLE) continue
         const k = valueKey(v)
         if (!any) {
             firstValue = v
@@ -194,7 +213,7 @@ export function inspectGroupValues(
     textColor: unknown
     textSize: unknown
     textFontFamily: unknown
-} {
+} & Record<ElementStyleKey, unknown> {
     const get = (key: InspectableProperty, fallback: unknown): unknown => {
         const v = inspectGroup(selectedGroup, key)
         if (v === null || v === undefined) return fallback
@@ -209,5 +228,12 @@ export function inspectGroupValues(
         textColor: get('textColor', defaults.defaultTextColor),
         textSize: get('textSize', defaults.defaultTextSize),
         textFontFamily: get('textFontFamily', defaults.defaultTextFontFamily),
+        fillColor: get('fillColor', null),
+        strokeOpacity: get('strokeOpacity', 1),
+        borderColor: get('borderColor', null),
+        borderWidth: get('borderWidth', null),
+        pointRadius: get('pointRadius', null),
+        icon: get('icon', null),
+        iconSize: get('iconSize', null),
     }
 }

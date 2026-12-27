@@ -40,7 +40,7 @@ import {
     writeArmedPresets,
 } from '../../utils/armedLegendPreset'
 import type { ArmedPresetMap } from '../../utils/armedLegendPreset'
-import { presetStylePatch } from '../../types/legend'
+import { isLegendPresetType, presetStylePatch } from '../../types/legend'
 import {
     applyPresetToElement,
     applyPresetToMany,
@@ -112,12 +112,20 @@ import { isGeoJson } from '../../utils/geojson/parseGeoJson'
 import { useGeoJsonImport } from '../../hooks/useGeoJsonImport'
 import { useClassifications } from '../../hooks/useClassifications'
 import GeoJsonEditorPane from '../../components/geojsonEditor/geoJsonEditorPane'
-import { useClassificationSync } from '../../hooks/useClassificationSync'
+import { isElementStyleKey } from '../../utils/elementStyle'
+import { useStyleOverlay } from '../../hooks/useStyleOverlay'
+import { surfaceUnitsPerMeter } from '../../baseTypes/mercator'
 import { usePropertyValuesLoader } from '../../hooks/usePropertyValuesLoader'
 import { writeClassificationsLocal } from '../../utils/classification/classificationStore'
-import { appliesTo, rulePresetIds } from '../../utils/classification/evaluate'
-import { planColourRule } from '../../utils/classification/colourRule'
-import type { ColourRuleDraft } from '../../utils/classification/colourRule'
+import { overlayOf } from '../../utils/classification/styleOverlay'
+import {
+    RULE_STYLES,
+    styleKeyOfProperty,
+} from '../../utils/classification/ruleStyles'
+import { buildRule } from '../../utils/classification/ruleDraft'
+import type { RuleDraft } from '../../utils/classification/ruleDraft'
+import { useRuleWizard } from '../../hooks/useRuleWizard'
+import RuleWizard from '../../components/legend/ruleWizard'
 import { restoreImageAssets } from '../../utils/assetStore'
 import { useMetaProperties } from '../../hooks/useMetaProperties'
 import type { UseMetaPropertiesApi } from '../../hooks/useMetaProperties'
@@ -602,7 +610,6 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         legendPresets,
         legendPresetsRef,
         createPreset,
-        createPresets,
         updatePreset,
         deletePreset,
         replacePresets,
@@ -625,6 +632,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         classificationsRef,
         saveClassification,
         deleteClassification,
+        reorderClassifications,
+        mergeIncoming: mergeIncomingClassifications,
         persistToBase: persistClassificationsToBase,
     } = useClassifications({
         baseId,
@@ -665,7 +674,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                     viewport,
                     readBackdropConfig(),
                     legendPresetsRef.current,
-                    metaSet
+                    metaSet,
+                    classificationsRef.current
                 )
             )
         setShowBaseFullModal(false)
@@ -740,6 +750,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                         baseId: newLocalId,
                     })),
                 })
+                writeClassificationsLocal(newLocalId, parsed.classifications)
             }
 
             skipComponentStoreResetRef.current = true
@@ -824,6 +835,12 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
 
             await metaPropertiesApi
                 .mergeIncoming(parsed.metaProperties, idMap)
+                .then((propertyIdMap) =>
+                    mergeIncomingClassifications(
+                        parsed.classifications,
+                        propertyIdMap
+                    )
+                )
                 .catch((e) => console.error('[import] meta merge failed', e))
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1552,7 +1569,10 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 if (val === undefined && key === 'legendPresetId') {
                     val = null
                 }
-                if (val === undefined && key === 'fillType') {
+                if (
+                    val === undefined &&
+                    (key === 'fillType' || isElementStyleKey(key))
+                ) {
                     val = null
                 }
                 if (val !== undefined) {
@@ -1841,11 +1861,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             serverBaseId,
             componentIdMap
         )
-        await persistClassificationsToBase(
-            serverBaseId,
-            presetIdMap,
-            propertyIdMap
-        )
+        await persistClassificationsToBase(serverBaseId, propertyIdMap)
 
         const newLocalId = generateUUID()
 
@@ -2283,17 +2299,49 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         updateComponentBulkPropertiesInLocalStore,
     }
 
-    const classifications = useClassificationSync({
+    const ruleAnchor = readMapAnchor()
+    const ruleWizard = useRuleWizard()
+    const {
+        rules: classifications,
+        ruleCounts,
+        ruleOverlays,
+    } = useStyleOverlay({
         baseId,
         isPersistedRef,
+        twoJSInstance,
         classifications: storedClassifications,
         componentStore,
-        legendPresets,
         metaProperties: metaPropertiesApi.metaProperties,
         valuesVersion: metaPropertiesApi.valuesVersion,
         readLocalValues: () => metaPropertiesApi.readLocalSet().values,
-        applyDeps: legendApplyDeps,
+        unitsPerMeter: ruleAnchor ? surfaceUnitsPerMeter(ruleAnchor) : null,
     })
+
+    // A rule paints over the object's own style, so an edit to that style is
+    // saved but not visible. Say so instead of looking broken.
+    const explainHiddenEdit = (id: string, properties: string[]): void => {
+        const overlay = overlayOf(id)
+        const type = stateRefForComponentStore.current[id]?.componentType
+        if (!overlay || !isLegendPresetType(type)) return
+        const key = properties
+            .map((p) => styleKeyOfProperty(type, p))
+            .find((k) => k && overlay.styles[k] !== undefined)
+        if (!key) return
+        const rule = classifications.find((r) => r.id === overlay.ruleIds[key])
+        const property = metaPropertiesApi.metaProperties.find(
+            (p) => p.id === rule?.propertyId
+        )
+        showCanvasNotice(
+            `The ${RULE_STYLES[key].label} is set by “${property?.name ?? 'a property'}”. Edit that rule to change it.`
+        )
+    }
+
+    const applyPropertyWithNotice: typeof applyProperty = (key, value, opts) => {
+        applyProperty(key, value, opts)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const id = (selectedComponent as any)?.group?.data?.elementData?.id
+        if (id && !opts?.preview) explainHiddenEdit(id, [key])
+    }
 
     const snapshotForPreset = useCallback(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2305,7 +2353,12 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 let val = (current as any)?.[key]
                 if (val === undefined && key === 'legendPresetId') val = null
-                if (val === undefined && key === 'fillType') val = null
+                if (
+                    val === undefined &&
+                    (key === 'fillType' || isElementStyleKey(key))
+                ) {
+                    val = null
+                }
                 if (val === undefined && key === 'opacity') {
                     val = readOpacity(current)
                 }
@@ -2385,45 +2438,14 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         ]
     )
 
-    const saveColourRule = useCallback(
-        async (draft: ColourRuleDraft): Promise<void> => {
+    const saveRule = useCallback(
+        async (draft: RuleDraft): Promise<void> => {
             const existing = classificationsRef.current.find(
-                (r) =>
-                    r.elementType === draft.elementType && r.datasetId === null
+                (r) => r.id === draft.id
             )
-            const plan = planColourRule(
-                draft,
-                existing,
-                legendPresetsRef.current
-            )
-            plan.toUpdate.forEach(({ id, input }) =>
-                updateLegendPreset(id, input)
-            )
-            const created = await createPresets(
-                plan.toCreate.map((c) => c.input)
-            )
-            await saveClassification(plan.build(created.map((p) => p.id)))
-            plan.toDelete.forEach(deletePreset)
+            await saveClassification(draft.id, buildRule(draft, existing))
         },
-        [
-            classificationsRef,
-            legendPresetsRef,
-            updateLegendPreset,
-            createPresets,
-            saveClassification,
-            deletePreset,
-        ]
-    )
-
-    // The objects keep their colours: deleting a preset only unbinds them.
-    const removeColourRule = useCallback(
-        async (id: string): Promise<void> => {
-            const rule = classificationsRef.current.find((r) => r.id === id)
-            if (!rule) return
-            await deleteClassification(id)
-            rulePresetIds(rule).forEach(deleteLegendPreset)
-        },
-        [classificationsRef, deleteClassification, deleteLegendPreset]
+        [classificationsRef, saveClassification]
     )
 
     const applyLegendPresetToSelection = useCallback(
@@ -2431,29 +2453,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const id = (selectedComponent as any)?.group?.data?.elementData?.id
             if (!id) return
-            const record = stateRefForComponentStore.current[id]
-            const rule =
-                record &&
-                classifications.find(
-                    (r) =>
-                        appliesTo(r, {
-                            id,
-                            componentType: record.componentType,
-                            datasetId: record.datasetId ?? null,
-                        }) &&
-                        !!record.legendPresetId &&
-                        rulePresetIds(r).has(record.legendPresetId)
-                )
-            if (rule) {
-                const property = metaPropertiesApi.metaProperties.find(
-                    (p) => p.id === rule.propertyId
-                )
-                showCanvasNotice(
-                    `Coloured by “${property?.name ?? 'a property'}”. Edit that rule in the legend to change it.`
-                )
-                return
-            }
             applyPresetToElement(legendApplyDeps, id, preset)
+            if (preset) explainHiddenEdit(id, Object.keys(preset.style))
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [selectedComponent, twoJSInstance, classifications]
@@ -2549,7 +2550,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         zuiInBase,
         selectedComponent,
         setSelectedComponentInBase,
-        applyProperty,
+        applyProperty: applyPropertyWithNotice,
         selectedGroup,
         applyGroupProperty,
         legendPresets,
@@ -2559,8 +2560,12 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         applyLegendPresetToSelection,
         legendPresetCounts,
         classifications,
-        saveColourRule,
-        removeColourRule,
+        ruleCounts,
+        ruleOverlays,
+        ruleWizard,
+        saveRule,
+        reorderRules: reorderClassifications,
+        removeRule: deleteClassification,
         loadPropertyValues,
         meta: metaPropertiesApi,
         reorderSelected,
@@ -2694,6 +2699,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                     <ChromeReveal shown={mapFirstPaint} order={4}>
                         <LegendPanel />
                     </ChromeReveal>
+                    <RuleWizard />
                     <MetaPropertiesPanel />
                     {!isMobile && (
                         <GeoJsonEditorPane

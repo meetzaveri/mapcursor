@@ -2,12 +2,13 @@ import type {
     Classification,
     ClassificationClass,
 } from '../../types/classification'
+import type { StyleValue } from './ruleStyles'
+import type { ObjectOverlay } from './styleOverlay'
 
 export interface ClassifiedObject {
     id: string
     componentType: string
     datasetId?: string | null
-    legendPresetId?: string | null
 }
 
 const toNumber = (value: unknown): number | null => {
@@ -42,56 +43,66 @@ export function matchClass(
     )
 }
 
-export function presetForValue(
-    rule: Classification,
-    value: unknown
-): string | null {
-    return matchClass(rule, value)?.presetId ?? rule.fallbackPresetId
-}
-
 export function appliesTo(
-    rule: Classification,
+    rule: Pick<Classification, 'elementType' | 'datasetId'>,
     object: ClassifiedObject
 ): boolean {
     if (object.componentType !== rule.elementType) return false
     return rule.datasetId === null || object.datasetId === rule.datasetId
 }
 
-export function rulePresetIds(rule: Classification): Set<string> {
-    const ids = new Set<string>()
-    rule.classes.forEach((c) => c.presetId && ids.add(c.presetId))
-    if (rule.fallbackPresetId) ids.add(rule.fallbackPresetId)
-    return ids
+export interface Evaluation {
+    overlays: Map<string, ObjectOverlay>
+    // Objects per class id, and per rule id for those that match no class.
+    // Counts matches, whether or not a rule higher up wins the style.
+    counts: Map<string, number>
 }
 
-// The rule wins over hand-picked presets, but only where it has a preset to
-// give. An object with no matching class (and no fallback) is left alone,
-// except that it is unbound from the rule's own presets, so the legend
-// does not count it under a class its value no longer belongs to.
+// Rules run in list order and the first match wins each style. A rule's "no
+// value" style is only used where no rule matched at all.
 export function evaluateRules(
     rules: readonly Classification[],
     objects: readonly ClassifiedObject[],
     valuesByProperty: ReadonlyMap<string, ReadonlyMap<string, unknown>>
-): Map<string, string | null> {
-    const result = new Map<string, string | null>()
-    const claimed = new Set<string>()
-    rules.forEach((rule) => {
-        const values = valuesByProperty.get(rule.propertyId)
-        const owned = rulePresetIds(rule)
-        objects.forEach((object) => {
-            if (claimed.has(object.id) || !appliesTo(rule, object)) return
-            claimed.add(object.id)
-            const presetId = presetForValue(rule, values?.get(object.id))
-            if (presetId) result.set(object.id, presetId)
-            else if (
-                object.legendPresetId &&
-                owned.has(object.legendPresetId)
-            ) {
-                result.set(object.id, null)
+): Evaluation {
+    const overlays = new Map<string, ObjectOverlay>()
+    const counts = new Map<string, number>()
+    const ordered = [...rules].sort((a, b) => a.position - b.position)
+    const bump = (id: string): void => {
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+
+    objects.forEach((object) => {
+        const matched: ObjectOverlay = { styles: {}, ruleIds: {} }
+        const fallback: ObjectOverlay = { styles: {}, ruleIds: {} }
+        const offer = (
+            target: ObjectOverlay,
+            rule: Classification,
+            value: StyleValue | null
+        ): void => {
+            if (value === null || target.styles[rule.styleKey] !== undefined) {
+                return
             }
+            target.styles[rule.styleKey] = value
+            target.ruleIds[rule.styleKey] = rule.id
+        }
+        ordered.forEach((rule) => {
+            if (!appliesTo(rule, object)) return
+            const value = valuesByProperty.get(rule.propertyId)?.get(object.id)
+            const cls = matchClass(rule, value)
+            bump(cls ? cls.id : rule.id)
+            if (cls) offer(matched, rule, cls.styleValue)
+            else offer(fallback, rule, rule.fallbackValue)
         })
+        const overlay: ObjectOverlay = {
+            styles: { ...fallback.styles, ...matched.styles },
+            ruleIds: { ...fallback.ruleIds, ...matched.ruleIds },
+        }
+        if (Object.keys(overlay.styles).length > 0) {
+            overlays.set(object.id, overlay)
+        }
     })
-    return result
+    return { overlays, counts }
 }
 
 const fmt = (n: number): string =>
@@ -99,7 +110,7 @@ const fmt = (n: number): string =>
 
 export function classLabel(
     kind: Classification['kind'],
-    cls: ClassificationClass
+    cls: Pick<ClassificationClass, 'min' | 'max' | 'value' | 'label'>
 ): string {
     if (cls.label) return cls.label
     if (kind === 'category') return cls.value ?? ''

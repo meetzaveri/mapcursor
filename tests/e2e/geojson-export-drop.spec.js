@@ -106,7 +106,7 @@ const readComponents = (page) =>
 
 async function exportGeoJson(page) {
     await page.click('[title="Menu"]')
-    await page.getByText('Export canvas').click()
+    await page.getByText('Export data').click()
     const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.getByText('Export as GeoJSON').click(),
@@ -199,7 +199,7 @@ test.describe('GeoJSON drop and export', () => {
             downloaded = true
         })
         await page.click('[title="Menu"]')
-        await page.getByText('Export canvas').click()
+        await page.getByText('Export data').click()
         await page.getByText('Export as GeoJSON').click()
         await expect(
             page.getByText(

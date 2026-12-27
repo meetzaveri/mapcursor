@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useCasePath } from '../../routes'
 import PageNav from '../../components/common/pageNav'
 import { USE_CASES } from './useCases'
-import { useDocumentMeta } from './useDocumentMeta'
+import { useDocumentMeta } from '../../hooks/useDocumentMeta'
 
 const UseCasesList = (): ReactElement => {
     useDocumentMeta(

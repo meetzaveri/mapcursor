@@ -91,7 +91,7 @@ async function openEmptyLocal(page) {
 
 async function importFile(page, name, content) {
     await page.click('[title="Menu"]')
-    await page.getByText('Import canvas').click()
+    await page.getByText('Import data').click()
     const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
         page.getByText('Import GeoJSON').click(),
