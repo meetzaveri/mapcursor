@@ -7,6 +7,7 @@ import type { MapAnchor } from '../baseTypes/types'
 import { isMapAnchor } from '../baseTypes/anchorStorage'
 import type { MetaPropertySet } from '../types/metaProperty'
 import { normalizeMetaSet } from './metaPropertyStore'
+import { generateUUID } from './misc'
 import type { Classification } from '../types/classification'
 import { normalizeClassifications } from './classification/classificationStore'
 
@@ -149,6 +150,27 @@ export function parseImportedBaseValue(value: unknown): ParsedImport {
         classifications: normalizeClassifications(raw?.classifications),
         assets: parseAssets(raw?.assets),
         excludedImages: 0,
+    }
+}
+
+// The canvas never mounts an object id twice, so a file opened over the map it
+// was exported from needs ids of its own or nothing is drawn.
+export function withFreshObjectIds(parsed: ParsedImport): ParsedImport {
+    const idMap = new Map<string, string>()
+    const components: ComponentStore = {}
+    Object.entries(parsed.components).forEach(([id, comp]) => {
+        const newId = generateUUID()
+        idMap.set(id, newId)
+        components[newId] = { ...comp, id: newId }
+    })
+    const values = parsed.metaProperties.values.flatMap((value) => {
+        const objectId = idMap.get(value.objectId)
+        return objectId ? [{ ...value, objectId }] : []
+    })
+    return {
+        ...parsed,
+        components,
+        metaProperties: { ...parsed.metaProperties, values },
     }
 }
 

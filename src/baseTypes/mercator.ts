@@ -19,6 +19,22 @@ function project(
     }
 }
 
+export function worldWidthOf(anchor: MapAnchor): number {
+    return TILE_SIZE * Math.pow(2, anchor.zoom)
+}
+
+// A longitude appears once per copy of the world. Returns what to add to x to
+// get the copy nearest the middle of the screen.
+export function nearestCopyOffset(
+    x: number,
+    camera: { scale: number; tx: number },
+    anchor: MapAnchor
+): number {
+    const worldWidth = worldWidthOf(anchor)
+    const centre = (window.innerWidth / 2 - camera.tx) / camera.scale
+    return Math.round((centre - x) / worldWidth) * worldWidth
+}
+
 export function lngLatToSurface(
     lngLat: [number, number],
     anchor: MapAnchor

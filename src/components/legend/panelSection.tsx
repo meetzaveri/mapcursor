@@ -20,7 +20,8 @@ export function SectionHeader({
 }: {
     title: string
     action: string
-    onAction: () => void
+    // Left out for viewers, who get the title alone.
+    onAction?: () => void
     divided?: boolean
 }): ReactElement {
     return (
@@ -30,14 +31,16 @@ export function SectionHeader({
             }`}
         >
             <h3 className="text-[11px] font-semibold text-ink-mid">{title}</h3>
-            <button
-                type="button"
-                onClick={onAction}
-                className="h-6 px-2 text-[11px] rounded text-accent-dark
-                    hover:bg-sidebar transition-colors duration-150"
-            >
-                {action}
-            </button>
+            {onAction && (
+                <button
+                    type="button"
+                    onClick={onAction}
+                    className="h-6 px-2 text-[11px] rounded text-accent-dark
+                        hover:bg-sidebar transition-colors duration-150"
+                >
+                    {action}
+                </button>
+            )}
         </div>
     )
 }

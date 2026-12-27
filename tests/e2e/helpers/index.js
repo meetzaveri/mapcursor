@@ -90,30 +90,38 @@ export const GQL_MOCK_RESPONSES = {
             returning: [],
         },
     },
-    updateBaseVisibility: {
-        update_bases_base_by_pk: {
-            id: '99999999-9999-9999-9999-999999999999',
-            isPublic: true,
-        },
+    setPublicAccess: {
+        access: { id: '88888888-8888-8888-8888-888888888888', role: 'viewer' },
     },
+    stopSharingBase: { access: { affected_rows: 1 } },
     sharePersistedBase: {
-        base: {
-            id: '99999999-9999-9999-9999-999999999999',
-            isPublic: true,
-        },
+        base: { id: '99999999-9999-9999-9999-999999999999' },
+        access: { id: '88888888-8888-8888-8888-888888888888', role: 'viewer' },
     },
 }
 
 export function baseRow({
     id = '11111111-1111-1111-1111-111111111111',
-    isPublic = true,
+    createdBy = 'someone-else',
+    publicRole = 'editor',
     anchor = null,
     landing = null,
 } = {}) {
     return {
         __typename: 'bases_base',
         id,
-        isPublic,
+        createdBy,
+        access: publicRole
+            ? [
+                  {
+                      __typename: 'bases_access',
+                      id: '88888888-8888-8888-8888-888888888888',
+                      subjectType: 'public',
+                      subjectId: '*',
+                      role: publicRole,
+                  },
+              ]
+            : [],
         mapAnchorLng: anchor ? anchor.lngLat[0] : null,
         mapAnchorLat: anchor ? anchor.lngLat[1] : null,
         mapAnchorZoom: anchor ? anchor.zoom : null,

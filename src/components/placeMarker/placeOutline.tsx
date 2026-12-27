@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
-import { makeLngLatToSurface } from '../../baseTypes/mercator'
+import {
+    lngLatToSurface,
+    makeLngLatToSurface,
+    nearestCopyOffset,
+} from '../../baseTypes/mercator'
 import type { MapAnchor } from '../../baseTypes/types'
 import type { CameraFeed } from '../../utils/cameraFeed'
 import type { LngLat } from '../../utils/placeOutline'
@@ -8,12 +12,15 @@ import { PLACE_AREA_STYLE } from '../../utils/placeAreaRecord'
 
 interface PlaceOutlineProps {
     outline: LngLat[]
+    // The marker's own position, so chip and outline pick the same world copy.
+    lngLat: [number, number]
     feed: CameraFeed
     readAnchor: () => MapAnchor | null
 }
 
 const PlaceOutline = ({
     outline,
+    lngLat,
     feed,
     readAnchor,
 }: PlaceOutlineProps): ReactElement => {
@@ -42,17 +49,22 @@ const PlaceOutline = ({
                 cachedFor = anchor
             }
             const { scale, tx, ty } = camera
+            const offset = nearestCopyOffset(
+                lngLatToSurface(lngLat, anchor).x,
+                camera,
+                anchor
+            )
             const d = surface
                 .map(
                     ({ x, y }, i) =>
-                        `${i === 0 ? 'M' : 'L'}${(x * scale + tx).toFixed(1)} ${(y * scale + ty).toFixed(1)}`
+                        `${i === 0 ? 'M' : 'L'}${((x + offset) * scale + tx).toFixed(1)} ${(y * scale + ty).toFixed(1)}`
                 )
                 .join('')
             path.setAttribute('d', `${d}Z`)
         }
         draw()
         return feed.subscribe(draw)
-    }, [outline, feed, readAnchor])
+    }, [outline, lngLat, feed, readAnchor])
 
     return (
         <svg className="mc-place-outline" aria-hidden="true">

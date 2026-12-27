@@ -67,7 +67,7 @@ function RuleCard({
     isDragging,
     grip,
 }: RuleCardProps): ReactElement {
-    const { removeRule, ruleCounts, ruleWizard } = useBaseContext()
+    const { removeRule, ruleCounts, ruleWizard, canEdit } = useBaseContext()
     const style = RULE_STYLES[rule.styleKey].label
     const title = `${style} by ${name}`
 
@@ -94,49 +94,51 @@ function RuleCard({
                         {LEGEND_TYPE_LABELS[rule.elementType]} · {style}
                     </div>
                 </div>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
-                    <Tooltip label="Edit rule" placement="left">
-                        <button
-                            type="button"
-                            aria-label={`Edit rule: ${title}`}
-                            onClick={(): void => ruleWizard.show(rule.id)}
-                            className={ICON_BUTTON}
-                        >
-                            <svg
-                                width="12"
-                                height="12"
-                                viewBox="0 0 16 16"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.6"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
+                {canEdit && (
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
+                        <Tooltip label="Edit rule" placement="left">
+                            <button
+                                type="button"
+                                aria-label={`Edit rule: ${title}`}
+                                onClick={(): void => ruleWizard.show(rule.id)}
+                                className={ICON_BUTTON}
                             >
-                                <path d="M11.5 2.5l2 2L6 12l-3 1 1-3z" />
-                            </svg>
-                        </button>
-                    </Tooltip>
-                    <Tooltip label="Remove rule" placement="left">
-                        <button
-                            type="button"
-                            aria-label={`Remove rule: ${title}`}
-                            onClick={(): void => void removeRule(rule.id)}
-                            className={ICON_BUTTON}
-                        >
-                            <svg
-                                width="12"
-                                height="12"
-                                viewBox="0 0 16 16"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.6"
-                                strokeLinecap="round"
+                                <svg
+                                    width="12"
+                                    height="12"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.6"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                >
+                                    <path d="M11.5 2.5l2 2L6 12l-3 1 1-3z" />
+                                </svg>
+                            </button>
+                        </Tooltip>
+                        <Tooltip label="Remove rule" placement="left">
+                            <button
+                                type="button"
+                                aria-label={`Remove rule: ${title}`}
+                                onClick={(): void => void removeRule(rule.id)}
+                                className={ICON_BUTTON}
                             >
-                                <path d="M3 4h10M6.5 4V2.5h3V4M5 4l.5 9h5l.5-9" />
-                            </svg>
-                        </button>
-                    </Tooltip>
-                </div>
+                                <svg
+                                    width="12"
+                                    height="12"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.6"
+                                    strokeLinecap="round"
+                                >
+                                    <path d="M3 4h10M6.5 4V2.5h3V4M5 4l.5 9h5l.5-9" />
+                                </svg>
+                            </button>
+                        </Tooltip>
+                    </div>
+                )}
             </div>
             <ul className="mt-1">
                 {rule.classes.map((c) => (
@@ -162,7 +164,12 @@ function RuleCard({
 }
 
 export default function RuleList(): ReactElement | null {
-    const { meta, classifications: rules, reorderRules } = useBaseContext()
+    const {
+        meta,
+        classifications: rules,
+        reorderRules,
+        canEdit,
+    } = useBaseContext()
     const listRef = useRef<HTMLUListElement>(null)
     const { order, draggingId, gripHandlers } = useListReorder({
         listRef,
@@ -185,7 +192,11 @@ export default function RuleList(): ReactElement | null {
                         )?.name ?? 'Deleted property'
                     }
                     isDragging={draggingId === rule.id}
-                    grip={shown.length > 1 ? gripHandlers(rule.id) : null}
+                    grip={
+                        canEdit && shown.length > 1
+                            ? gripHandlers(rule.id)
+                            : null
+                    }
                 />
             ))}
         </ul>

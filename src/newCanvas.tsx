@@ -107,6 +107,7 @@ import {
 } from './utils/roadSnap'
 import {
     cullToViewport,
+    inkBounds,
     uncullViewport,
     CULLED_FLAG,
 } from './utils/viewportCulling'
@@ -134,16 +135,22 @@ import {
 } from './utils/canvasUtils'
 import { growShapeToFitText, usableTextWidth } from './utils/shapeTextFit'
 import { isSelectPanMode, isPanMode } from './utils/drawModeUtils'
+import { createViewerInspect, VIEW_ONLY_CLASS } from './canvas/viewerInspect'
 import { wheelZoomStep } from './utils/wheelZoom'
 import { scheduleRender } from './utils/renderScheduler'
 import { installRenderOrigin } from './canvas/renderOrigin'
 import { createCameraFlight } from './canvas/cameraFlight'
+import { worldsToShift } from './canvas/worldWrap'
 import { E2E_HOOKS } from './utils/e2eHooks'
 import { SELECTION_CHROME_ATTR } from './utils/svgExportShared'
 import { computeCounterScale } from './utils/counterScale'
 import { applyStrokeDashes } from './utils/strokeDashes'
 import { MAP_ZOOM_LIMITS } from './baseTypes/zoomLimits'
-import { lngLatToSurface, scaleForMapZoom } from './baseTypes/mercator'
+import {
+    lngLatToSurface,
+    scaleForMapZoom,
+    worldWidthOf,
+} from './baseTypes/mercator'
 import { useCanvasClipboard } from './hooks/useCanvasClipboard'
 import { useImageDrop } from './hooks/useImageDrop'
 import type { HistoryEntry } from './hooks/useComponentHistory'
@@ -281,7 +288,9 @@ function addZUI(
     onCameraChangeRef: MutableRefObject<
         ((event: CameraChangeEvent) => void) | undefined
     >,
-    isMobileViewRef: MutableRefObject<boolean>
+    isMobileViewRef: MutableRefObject<boolean>,
+    canEditRef: MutableRefObject<boolean>,
+    readMapAnchor: () => MapAnchor | null
 ): ZuiHandle {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let shape: any = null
@@ -292,6 +301,7 @@ function addZUI(
     const domElement: HTMLElement = two.renderer.domElement
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const zui: any = new ZUI(two.scene, domElement)
+    const viewerInspect = createViewerInspect(two)
     const mouse = new Two.Vector()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let touches: Record<string, any> = {}
@@ -310,6 +320,31 @@ function addZUI(
     let hoverFrame: number | null = null
     let hoverPendingEvent: MouseEvent | null = null
     let cullSettleTimer: number | null = null
+
+    // Safe in the middle of a pan, which only ever adds to the camera. Anything
+    // holding surface coordinates between events must not call this.
+    function wrapCamera(): boolean {
+        const anchor = readMapAnchor()
+        const { vw, vh } = viewportSize()
+        const scale = zui.scale
+        if (!anchor || geoDrawType || !vw || !vh || !scale) return false
+
+        const { x: tx, y: ty } = two.scene.translation
+        const worldWidth = worldWidthOf(anchor)
+        const worlds = worldsToShift(
+            {
+                left: -tx / scale,
+                top: -ty / scale,
+                right: (vw - tx) / scale,
+                bottom: (vh - ty) / scale,
+            },
+            worldWidth,
+            inkBounds(two)
+        )
+        if (worlds === 0) return false
+        zui.translateSurface(-worlds * worldWidth * scale, 0)
+        return true
+    }
 
     function cullOnCameraChange(): void {
         if (!getViewportCullingEnabled()) return
@@ -999,7 +1034,7 @@ function addZUI(
             finishGeoDraw({ dropLast: true })
             return
         }
-        if (isPanMode()) return
+        if (isPanMode() || !canEditRef.current) return
         shape = null
         mouse.x = e.clientX
         mouse.y = e.clientY
@@ -1538,6 +1573,11 @@ function addZUI(
     }
 
     function mousedown(e: MouseEvent) {
+        if (!canEditRef.current) {
+            viewerInspect.press(e)
+            beginMousePan(e)
+            return
+        }
         if (isPanMode()) {
             beginMousePan(e)
             return
@@ -2115,6 +2155,7 @@ function addZUI(
             mousePanLastY = e.clientY
             if (dx !== 0 || dy !== 0) {
                 zui.translateSurface(dx, dy)
+                wrapCamera()
                 cullOnCameraChange()
                 scheduleRender(two)
                 onCameraChangeRef?.current?.({
@@ -2504,6 +2545,14 @@ function addZUI(
         }
     }
 
+    function inspectForViewer(e: MouseEvent) {
+        const result = viewerInspect.release(e)
+        if (result === undefined) return
+        setSelectedComponentInBase(
+            result ? buildToolbarState(result, result.children[0]) : null
+        )
+    }
+
     function mouseup(e: MouseEvent) {
         if (cssMoveActive) {
             const el = cssMoveEl
@@ -2524,6 +2573,7 @@ function addZUI(
             window.removeEventListener('mousemove', mousemove, false)
             window.removeEventListener('mouseup', mouseup, false)
             scheduleViewportSave()
+            if (!canEditRef.current) inspectForViewer(e)
             return
         }
 
@@ -3089,6 +3139,7 @@ function addZUI(
         } else {
             zui.translateSurface(-e.deltaX, -e.deltaY)
         }
+        if (e.buttons === 0) wrapCamera()
 
         isWheeling = true
         if (wheelSettleTimer !== null) window.clearTimeout(wheelSettleTimer)
@@ -3117,7 +3168,7 @@ function addZUI(
             touchStartX = lastTouch.clientX
             touchStartY = lastTouch.clientY
 
-            if (isPanMode()) {
+            if (isPanMode() && canEditRef.current) {
                 isSinglePanning = true
                 panLastX = lastTouch.clientX
                 panLastY = lastTouch.clientY
@@ -3196,6 +3247,7 @@ function addZUI(
                 panLastY = lastTouch.clientY
                 if (dx !== 0 || dy !== 0) {
                     zui.translateSurface(dx, dy)
+                    wrapCamera()
                     cullOnCameraChange()
                     scheduleRender(two)
                     onCameraChangeRef?.current?.({
@@ -3371,6 +3423,7 @@ function addZUI(
         twoFingerMidY = newMidY
         distance = newDist
 
+        wrapCamera()
         cullOnCameraChange()
         scheduleRender(two)
 
@@ -3423,6 +3476,15 @@ function addZUI(
         vh: domElement.clientHeight || two.height,
     })
 
+    const wrapAndNotify = (): void => {
+        if (wrapCamera()) scheduleRender(two)
+        onCameraChangeRef?.current?.({
+            scale: two.scene.scale as number,
+            tx: two.scene.translation.x,
+            ty: two.scene.translation.y,
+        })
+    }
+
     const cameraFlight = createCameraFlight({
         element: domElement,
         readView: () => {
@@ -3455,7 +3517,10 @@ function addZUI(
                 ty: two.scene.translation.y,
             })
         },
-        settle: scheduleViewportSave,
+        settle: () => {
+            wrapAndNotify()
+            scheduleViewportSave()
+        },
     })
 
     return {
@@ -3471,13 +3536,7 @@ function addZUI(
             cameraFlight.fly({ x, y, width: vw / scale }, onDone)
         },
         cancelFlight: cameraFlight.cancel,
-        notifyCameraChange: (): void => {
-            onCameraChangeRef?.current?.({
-                scale: two.scene.scale as number,
-                tx: two.scene.translation.x,
-                ty: two.scene.translation.y,
-            })
-        },
+        notifyCameraChange: wrapAndNotify,
         mousemove,
         disposeEraserTrail: () => eraserTrail.dispose(),
         resetDragState: () => {
@@ -3637,7 +3696,17 @@ const Canvas: React.FC<CanvasProps> = (props) => {
         showCanvasNotice,
         meta,
         importDataFiles,
+        canEdit,
+        readBackdropConfig,
     } = useBaseContext()
+
+    const canEditRef = useRef(canEdit)
+    useEffect(() => {
+        canEditRef.current = canEdit
+        document
+            .getElementById('main-two-root')
+            ?.classList.toggle(VIEW_ONLY_CLASS, !canEdit)
+    }, [canEdit])
 
     const homeToolRef = useRef<string>('pointer')
 
@@ -3749,7 +3818,9 @@ const Canvas: React.FC<CanvasProps> = (props) => {
             isPencilModeRef,
             createTextAtSurfaceRef,
             onCameraChangeRef,
-            isMobileViewRef
+            isMobileViewRef,
+            canEditRef,
+            () => readBackdropConfig().mapAnchor ?? null
         )
 
         const renderOrigin = installRenderOrigin(two)

@@ -45,7 +45,7 @@ const PrivacyPage: React.FC = () => {
                         name, and it is stored in your own browser. Whatever you
                         draw stays in your browser until you choose to share a
                         canvas. Once you share it, anyone with the link can view
-                        it.
+                        it, or edit it if you allow that.
                     </p>
                     <p className="text-xs tablet-landscape:text-sm text-ink-mid leading-relaxed mt-2">
                         One thing to note about maps. Every canvas is drawn on a
@@ -99,7 +99,9 @@ const PrivacyPage: React.FC = () => {
                         <strong>Shared canvases.</strong> When you share a
                         canvas, we ask you to confirm first. After you confirm,
                         we upload that canvas and its contents to the cloud.
-                        Anyone with the link can then view it. So avoid putting
+                        Anyone with the link can then view it, or edit it if you
+                        choose that. You can stop sharing at any time from the
+                        share button on that canvas. So avoid putting
                         confidential or sensitive information on a canvas you
                         plan to share. Nothing leaves your browser until you opt
                         in. Images are not included in shared canvases. They

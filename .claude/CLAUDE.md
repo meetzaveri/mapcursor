@@ -302,7 +302,7 @@ rather than duplicating it here.
 - **Canvas Rendering**: Two.js (custom DOM-level event handling; see Stale Closure section)
 - **Map**: maplibre-gl (^5.24) — needs `canvasContextAttributes: { preserveDrawingBuffer: true }` or PNG export captures a blank backdrop
 - **State Management**: React Context (BaseContext) + local component state
-- **Backend**: GraphQL (Hasura) with codegen via `yarn codegen` → `src/schema/generated.ts` (never hand-edit). Tables: `bases.base` (the workspace), `components.component` (its elements), `legends.preset`, and `meta.property` / `meta."propertyValue"` (meta properties). **Never build a `gql` document with `${...}` interpolation**: codegen reads the templates statically, silently skips the whole file, and drops every operation type in it. After `yarn codegen`, check no existing export disappeared from `generated.ts`.
+- **Backend**: GraphQL (Hasura) with codegen via `yarn codegen` → `src/schema/generated.ts` (never hand-edit). Tables: `bases.base` (the workspace), `bases.access` (who can view or edit it), `components.component` (its elements), `legends.preset`, and `meta.property` / `meta."propertyValue"` (meta properties). **Never build a `gql` document with `${...}` interpolation**: codegen reads the templates statically, silently skips the whole file, and drops every operation type in it. After `yarn codegen`, check no existing export disappeared from `generated.ts`.
 - **GraphQL Client**: Apollo Client
 - **Error reporting**: @sentry/react
 - **Animation**: framer-motion
@@ -375,6 +375,8 @@ rather than adding its content here:
 - `canvas-invariants.md` — cross-file rules for selection, input, geometry,
   deletion and the move-drag fast path. Read before touching `newCanvas.tsx`.
 - `zoom-resistance.md` — how elements counter-scale against the camera
+- `sharing-access.md` — who can view or edit a shared base. Read before adding a
+  table that belongs to a base, or a write function on `BaseContext`
 - `undo-history.md` — the undo/redo stacks, `recordToHistoryLog`, and
   `undoLastAction()` as the canonical rollback for any failed mutation
 - `viewport.md` — what tx/ty/scale mean; how the camera persists

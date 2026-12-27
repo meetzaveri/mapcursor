@@ -9,11 +9,28 @@ import { useMediaQueryUtils } from '../../constants/exportHooks'
 import { baseUrl } from '../../utils/baseRoutes'
 import { trackEvent } from '../../utils/analytics'
 import { SHARE_BUTTON_ID } from './shapesToolbarId'
-import ShareImagesNote from './shareImagesNote'
+import ShareConfirmStep from './shareConfirmStep'
+import ShareSuccessStep from './shareSuccessStep'
+import { copyWhenReady } from '../../utils/copyWhenReady'
+import type { AccessRole } from '../../utils/baseAccess'
 import { IMAGE_COMPONENT } from '../../constants/misc'
 import { RIGHT_MARGIN } from '../../hooks/useTopRightOffset'
 
 const SHARE_ROW_INSET_PX = 24
+
+const COPY_TIMEOUT_MS = 1000
+
+// The share is already saved by now, so a stuck clipboard must not hide it.
+const copyTimeout = (): Promise<boolean> =>
+    new Promise((resolve) =>
+        window.setTimeout(() => resolve(false), COPY_TIMEOUT_MS)
+    )
+
+interface ShareResult {
+    url: string
+    copied: boolean
+    opensMap: boolean
+}
 
 const ShareLinkPopup = (): ReactElement => {
     const refNode = useRef<HTMLDivElement | null>(null)
@@ -21,13 +38,21 @@ const ShareLinkPopup = (): ReactElement => {
     const [showConfirmModal, setShowConfirmModal] = useState(false)
     const [isPersisting, setIsPersisting] = useState(false)
     const [shareUrl, setShareUrl] = useState<string | null>(null)
+    const [role, setRole] = useState<AccessRole>('viewer')
+    const [error, setError] = useState<string | null>(null)
+    // Null until the share is confirmed and saved.
+    const [result, setResult] = useState<ShareResult | null>(null)
     const {
         isPersisted,
         shareBase,
+        stopSharing,
+        isOwner,
+        publicRole,
         baseId,
         backdropReady,
         stateRefForComponentStore,
         meta,
+        showCanvasNotice,
     } = useBaseContext()
     const { isMobile } = useMediaQueryUtils()
 
@@ -62,45 +87,68 @@ const ShareLinkPopup = (): ReactElement => {
             return
         }
         trackEvent('share_clicked', { persisted: isPersisted })
+        if (!isOwner) {
+            setShareUrl(baseUrl(baseId))
+            setShowLink(true)
+            return
+        }
+        setRole(publicRole ?? 'viewer')
+        setError(null)
+        setResult(null)
         setShowConfirmModal(true)
+    }
+
+    const closeModal = (): void => {
+        if (!isPersisting) setShowConfirmModal(false)
     }
 
     const handleConfirmShare = async (): Promise<void> => {
         setIsPersisting(true)
+        setError(null)
         try {
             const wasPersisted = isPersisted
-            const serverBaseId = await shareBase()
+            const sharing = shareBase(role).then(baseUrl)
+            const copying = copyWhenReady(sharing)
+            const url = await sharing
             trackEvent('share_succeeded', {
                 persisted: wasPersisted,
+                role,
                 elements: Object.values(
                     stateRefForComponentStore.current
                 ).filter((c) => c?.componentType).length,
             })
-            const url = baseUrl(serverBaseId)
-            setShareUrl(url)
-            setShowConfirmModal(false)
-            setShowLink(true)
-
-            if (wasPersisted) return
-
-            const openUrl = url
-
-            if (isMobile) {
-                void navigator?.share?.({ url }).catch(() => {})
-                return
-            }
-            window.open(openUrl, '_blank', 'noopener,noreferrer')
+            setResult({
+                url,
+                copied: await Promise.race([copying, copyTimeout()]),
+                opensMap: !wasPersisted,
+            })
         } catch (e) {
             trackEvent('share_failed', {
                 reason: e instanceof Error ? e.name : 'unknown',
             })
-            throw e
+            setError('Could not share this canvas. Please try again.')
+            console.error('[share] failed', e)
         } finally {
             setIsPersisting(false)
         }
     }
 
-    const previewUrl = isPersisted ? baseUrl(baseId) : `${baseUrl('')}...`
+    const handleStopSharing = async (): Promise<void> => {
+        setIsPersisting(true)
+        setError(null)
+        try {
+            await stopSharing()
+            setShowConfirmModal(false)
+            showCanvasNotice('Sharing is off. Only you can open this map now.')
+        } catch (e) {
+            setError('Could not stop sharing. Please try again.')
+            console.error('[share] stop failed', e)
+        } finally {
+            setIsPersisting(false)
+        }
+    }
+
+    const isShared = publicRole !== null
 
     return (
         <>
@@ -186,9 +234,7 @@ const ShareLinkPopup = (): ReactElement => {
 
             <Modal
                 open={showConfirmModal}
-                onClose={(): void => {
-                    if (!isPersisting) setShowConfirmModal(false)
-                }}
+                onClose={closeModal}
                 locked={isPersisting}
             >
                 <div
@@ -197,49 +243,25 @@ const ShareLinkPopup = (): ReactElement => {
                         maxWidth: '520px',
                     }}
                 >
-                    {hasComponents ? (
-                        <>
-                            <h2 className="text-lg font-semibold mb-3 font-display">
-                                Share this canvas
-                            </h2>
-                            <ShareImagesNote
-                                hasImageElements={hasImages}
-                                imagePropertyNames={imagePropertyNames}
-                            />
-                            <p className="text-sm text-ink-mid mb-2">
-                                We'll generate a unique canvas link so you can
-                                share your work with others.
-                            </p>
-                            <p className="text-sm text-ink-mid mb-4">
-                                This canvas will be visible to anyone you share
-                                the link with. Your shareable URL will be:
-                            </p>
-                            <div className="text-sm rounded-md bg-sidebar border border-border-card text-ink px-3 py-2 mb-4 break-all">
-                                {previewUrl}
-                            </div>
-                            <p className="text-sm text-ink-mid mb-4">
-                                Would you like to proceed?
-                            </p>
-                            <div className="flex gap-2 justify-end">
-                                <Button
-                                    intent="secondary"
-                                    size="medium"
-                                    label="Cancel"
-                                    onClick={(): void =>
-                                        setShowConfirmModal(false)
-                                    }
-                                    disabled={isPersisting}
-                                />
-                                <Button
-                                    intent="primary"
-                                    size="medium"
-                                    label="Yes, share"
-                                    onClick={handleConfirmShare}
-                                    loading={isPersisting}
-                                    disabled={isPersisting}
-                                />
-                            </div>
-                        </>
+                    {result ? (
+                        <ShareSuccessStep
+                            {...result}
+                            isOpen={showConfirmModal}
+                            onClose={closeModal}
+                        />
+                    ) : hasComponents || isShared ? (
+                        <ShareConfirmStep
+                            role={role}
+                            onRoleChange={setRole}
+                            sharedUrl={isShared ? baseUrl(baseId) : null}
+                            hasImageElements={hasImages}
+                            imagePropertyNames={imagePropertyNames}
+                            busy={isPersisting}
+                            error={error}
+                            onConfirm={(): void => void handleConfirmShare()}
+                            onCancel={closeModal}
+                            onStopSharing={(): void => void handleStopSharing()}
+                        />
                     ) : (
                         <>
                             <h2 className="text-lg font-semibold mb-3 font-display">
@@ -260,9 +282,7 @@ const ShareLinkPopup = (): ReactElement => {
                                     intent="primary"
                                     size="medium"
                                     label="Okay"
-                                    onClick={(): void =>
-                                        setShowConfirmModal(false)
-                                    }
+                                    onClick={closeModal}
                                 />
                             </div>
                         </>

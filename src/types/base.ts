@@ -12,6 +12,8 @@ import type { Classification } from './classification'
 import type { RuleDraft } from '../utils/classification/ruleDraft'
 import type { Overlays } from '../utils/classification/styleOverlay'
 import type { RuleWizardApi } from '../hooks/useRuleWizard'
+import type { BaseStatus } from '../hooks/useBaseAccess'
+import type { AccessRole, BaseAccessRow } from '../utils/baseAccess'
 
 export type SurfacePosition = [number, number]
 
@@ -79,6 +81,8 @@ export interface CameraChangeEvent {
 
 export interface BaseProps {
     serverBaseConfig?: ServerBaseConfig | null
+    serverBase?: BaseAccessRow | null
+    loadFailed?: boolean
 }
 
 export type SelectedComponent = unknown
@@ -91,7 +95,13 @@ export interface BaseContextValue {
     baseId: string
     isPersisted: boolean
     persistBase: () => Promise<string>
-    shareBase: () => Promise<string>
+    shareBase: (role: AccessRole) => Promise<string>
+    stopSharing: () => Promise<void>
+    baseStatus: BaseStatus
+    isOwner: boolean
+    canEdit: boolean
+    // What everyone else can do. Null when the base is private.
+    publicRole: AccessRole | null
     backgroundBaseId: string | null
     onCreateBase: () => void
     createBaseLoading: boolean

@@ -47,7 +47,13 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
         # needs none.
         base: bases_base_by_pk(id: $baseId) {
             id
-            isPublic
+            createdBy
+            access {
+                id
+                subjectType
+                subjectId
+                role
+            }
             mapAnchorLng
             mapAnchorLat
             mapAnchorZoom

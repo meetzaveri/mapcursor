@@ -1,3 +1,4 @@
+import type { SurfaceBounds } from '../canvas/worldWrap'
 import { GROUP_COMPONENT } from '../constants/misc'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -11,13 +12,9 @@ export const CULLED_FLAG = '__mcCulled'
 
 export const BASE_TYPE_HIDDEN_FLAG = '__mcBaseTypeHidden'
 
-interface WorldBounds {
+interface WorldBounds extends SurfaceBounds {
     tx: number
     ty: number
-    left: number
-    top: number
-    right: number
-    bottom: number
 }
 
 const boundsCache = new WeakMap<SceneChild, WorldBounds>()
@@ -51,6 +48,19 @@ function isCullable(child: SceneChild): boolean {
     if (data.isDummy === true) return false
     if (child[BASE_TYPE_HIDDEN_FLAG] === true) return false
     return true
+}
+
+// Selection groups count too: their members leave the scene while selected.
+export function inkBounds(two: Two): SurfaceBounds[] {
+    const bounds: SurfaceBounds[] = []
+    for (const child of two?.scene?.children ?? []) {
+        const data = child?.elementData
+        if (!data?.id || data.isDummy === true) continue
+        if (child[BASE_TYPE_HIDDEN_FLAG] === true) continue
+        const b = worldBounds(child)
+        if (b) bounds.push(b)
+    }
+    return bounds
 }
 
 export interface CullStats {

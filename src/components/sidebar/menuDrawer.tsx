@@ -174,6 +174,7 @@ const MenuDrawer = (): ReactElement => {
         geoJsonEditorOpen,
         setGeoJsonEditorOpen,
         showCanvasNotice,
+        canEdit,
     } = useBaseContext()
     const { isMobile } = useMediaQueryUtils()
     const showSearchEntry = isMobile
@@ -607,7 +608,7 @@ const MenuDrawer = (): ReactElement => {
                             )}
                         </div>
 
-                        <div className="relative">
+                        <div className="relative" hidden={!canEdit}>
                             <button
                                 className="flex items-center justify-between gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
                                     hover:bg-sidebar rounded cursor-pointer
@@ -668,7 +669,7 @@ const MenuDrawer = (): ReactElement => {
                             )}
                         </div>
 
-                        {!isMobile && (
+                        {!isMobile && canEdit && (
                             <button
                                 className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
                                     hover:bg-sidebar rounded cursor-pointer
@@ -700,18 +701,22 @@ const MenuDrawer = (): ReactElement => {
                             </span>
                         </button>
 
-                        <div className="h-px bg-border-panel mx-2 mt-1 mb-1" />
+                        {canEdit && (
+                            <>
+                                <div className="h-px bg-border-panel mx-2 mt-1 mb-1" />
 
-                        <button
-                            className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-red-500
-                                hover:bg-red-500/10 rounded cursor-pointer
-                                transition-colors ease-in-out duration-150"
-                            style={{ width: 'calc(100% - 8px)' }}
-                            onClick={handleClearClick}
-                        >
-                            <TrashIcon />
-                            <span>Clear canvas</span>
-                        </button>
+                                <button
+                                    className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-red-500
+                                        hover:bg-red-500/10 rounded cursor-pointer
+                                        transition-colors ease-in-out duration-150"
+                                    style={{ width: 'calc(100% - 8px)' }}
+                                    onClick={handleClearClick}
+                                >
+                                    <TrashIcon />
+                                    <span>Clear canvas</span>
+                                </button>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

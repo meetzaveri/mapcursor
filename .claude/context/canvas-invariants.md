@@ -80,6 +80,19 @@ event or a real camera drag. Every other zoom test reaches in through
 `window.__mcZui` plus a synthetic `zoomChanged`, and would pass no matter what
 the input handlers did.
 
+## The world repeats, the ink doesn't
+
+MapLibre draws endless copies of the world side by side, but a shape has one x on
+the Two.js surface, so only one copy has it. `wrapCamera` (`newCanvas.tsx`, rule
+in `canvas/worldWrap.ts`) moves the **camera** by whole world widths to reach that
+copy. The ink is never rewritten.
+
+- It never shifts while ink is on screen, so a shift can't be seen.
+- It runs on every pan and zoom. Skip it for any gesture that keeps surface
+  coordinates between events, as `geoDrawType` and a wheel with a button held do.
+- `lngLatToSurface` always answers for the -180..180 copy, which may not be the
+  one on screen. Anything drawn from a longitude adds `nearestCopyOffset`.
+
 ## Geometry is the source of truth
 
 **`metadata.geometry` is the single source of truth for position; `x`/`y` are a

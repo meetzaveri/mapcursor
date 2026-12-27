@@ -127,7 +127,11 @@ test.describe('the map anchor', () => {
         expect(await storedAnchor(page, newId)).toEqual(KOLKATA)
 
         await page.reload()
-        await page.waitForSelector('[data-component-id="k1"]')
+        // One object, and not the one that was here before: imports get new ids.
+        const drawn = page.locator('[data-component-id]')
+        await expect(drawn).toHaveCount(1)
+        await expect(drawn).toBeVisible()
+        await expect(drawn).not.toHaveAttribute('data-component-id', 'p1')
         expect(await storedAnchor(page, newId)).toEqual(KOLKATA)
     })
 })

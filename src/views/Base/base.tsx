@@ -21,8 +21,6 @@ import {
     DELETE_BULK_COMPONENTS,
     UPDATE_COMPONENT_INFO,
     CREATE_BASE,
-    UPDATE_BASE_VISIBILITY,
-    SHARE_PERSISTED_BASE,
     INSERT_BULK_LEGEND_PRESETS,
     RESTYLE_COMPONENTS_BY_PRESET,
 } from '../../schema/mutations'
@@ -107,6 +105,7 @@ import {
     excludeImages,
     openBaseFilePicker,
     parseImportedBaseValue,
+    withFreshObjectIds,
 } from '../../utils/importBase'
 import { isGeoJson } from '../../utils/geojson/parseGeoJson'
 import { useGeoJsonImport } from '../../hooks/useGeoJsonImport'
@@ -215,6 +214,10 @@ import {
     setProperties,
 } from '../../utils/geometry'
 import { BaseContext, useBaseContext } from './baseContext'
+import { readOnlyContext } from './readOnlyContext'
+import { useBaseAccess } from '../../hooks/useBaseAccess'
+import type { AccessRole } from '../../utils/baseAccess'
+import ViewOnlyBadge from '../../components/viewOnlyBadge'
 
 export { BaseContext, useBaseContext }
 
@@ -296,6 +299,21 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         skip: !isPersisted,
     })
 
+    const {
+        isOwner,
+        canEdit,
+        publicRole,
+        status: baseStatus,
+        grantPublic,
+        sharePersisted,
+        stopSharing,
+    } = useBaseAccess({
+        baseId,
+        isPersisted,
+        row: props.serverBase,
+        failed: !!props.loadFailed,
+    })
+
     const { data: getComponentTypesData } = useQuery(GET_COMPONENT_TYPES)
 
     const [insertComponent] = useMutation(INSERT_COMPONENT, {
@@ -331,8 +349,6 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     const [createBase, { loading: createBaseLoading, data: createBaseData }] =
         useMutation(CREATE_BASE)
 
-    const [updateBaseVisibility] = useMutation(UPDATE_BASE_VISIBILITY)
-    const [sharePersistedBase] = useMutation(SHARE_PERSISTED_BASE)
 
     const [insertBulkComponents] = useMutation(INSERT_BULK_COMPONENTS, {
         ignoreResults: true,
@@ -463,7 +479,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         (): MapAnchor | null => readBackdropConfig().mapAnchor ?? null,
         [readBackdropConfig]
     )
-    const placeMarker = usePlaceMarker(readMapAnchor)
+    const placeMarker = usePlaceMarker(readMapAnchor, cameraFeed)
     const { show: showPlaceMarker, dismiss: dismissPlaceMarker } = placeMarker
 
     const { showMobileToolbarPanel, setShowMobileToolbarPanel } =
@@ -713,7 +729,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     }, [currentElement])
 
     const importAsNewCanvas = useCallback(
-        (parsed: ParsedImport): void => {
+        (imported: ParsedImport): void => {
+            const parsed = withFreshObjectIds(imported)
             window.dispatchEvent(new Event('clearSelector'))
             setSelectedComponent(null)
             twoJSInstanceRef.current?.clear()
@@ -1240,7 +1257,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     useEffect(() => {
         if (askedMapStartRef.current) return
         if (hadStoredMapAnchor) return
-        if (!backdropReady) return
+        if (!backdropReady || !canEdit) return
 
         const store = stateRefForComponentStore.current ?? {}
         const mapHasContent = Object.values(store).some(
@@ -1252,7 +1269,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         mapStartPendingRef.current = true
         trackEvent('map_start_shown')
         setShowMapStartModal(true)
-    }, [hadStoredMapAnchor, backdropReady, componentStore])
+    }, [hadStoredMapAnchor, backdropReady, componentStore, canEdit])
 
     const settleOnTimezoneCity = useCallback((): void => {
         setMapAnchor({
@@ -1920,22 +1937,14 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         return serverBaseId
     }
 
-    const shareBase = async (): Promise<string> => {
+    const shareBase = async (role: AccessRole): Promise<string> => {
         if (!isPersistedRef.current) {
             const serverBaseId = await persistBase()
-            await updateBaseVisibility({ variables: { id: serverBaseId } })
+            await grantPublic(serverBaseId, role)
             return serverBaseId
         }
 
-        const geo = captureShareGeo()
-        await sharePersistedBase({
-            variables: {
-                id: baseId,
-                landingLng: geo.landing?.lngLat[0] ?? null,
-                landingLat: geo.landing?.lngLat[1] ?? null,
-                landingZoom: geo.landing?.zoom ?? null,
-            },
-        })
+        await sharePersisted(role, captureShareGeo().landing)
         return baseId
     }
 
@@ -2518,6 +2527,11 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         isPersisted,
         persistBase,
         shareBase,
+        stopSharing,
+        baseStatus,
+        isOwner,
+        canEdit,
+        publicRole,
         showCanvasNotice,
         backgroundBaseId,
         isPencilMode,
@@ -2603,12 +2617,16 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         clearBase,
         beginBaseImport,
         importDataFiles,
-    }
+    } as unknown as BaseContextValue
 
     return (
         <>
             <BaseContext.Provider
-                value={contextValueForSidebar as unknown as BaseContextValue}
+                value={
+                    canEdit
+                        ? contextValueForSidebar
+                        : readOnlyContext(contextValueForSidebar)
+                }
             >
                 <div>
                     {!mapFirstPaint && (
@@ -2621,7 +2639,13 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                         />
                     )}
                     <Sidebar chromeShown={mapFirstPaint} />
-                    <ToolbarIntro ready={mapFirstPaint && !showMapStartModal} />
+                    {canEdit ? (
+                        <ToolbarIntro
+                            ready={mapFirstPaint && !showMapStartModal}
+                        />
+                    ) : (
+                        <ViewOnlyBadge />
+                    )}
                     {isMobile && showMultiClickDrawControls && (
                         <div
                             style={{
@@ -2658,15 +2682,20 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                             </button>
                         </div>
                     )}
-                    <MobileDeleteButton
-                        drawInProgress={
-                            showMultiClickDrawControls || isEditingText
-                        }
-                    />
-                    <MobileTextControls
-                        drawInProgress={showMultiClickDrawControls}
-                    />
-                    {!isRubberMode &&
+                    {canEdit && (
+                        <>
+                            <MobileDeleteButton
+                                drawInProgress={
+                                    showMultiClickDrawControls || isEditingText
+                                }
+                            />
+                            <MobileTextControls
+                                drawInProgress={showMultiClickDrawControls}
+                            />
+                        </>
+                    )}
+                    {canEdit &&
+                        !isRubberMode &&
                         isMobile &&
                         Boolean(
                             selectedComponent || selectedGroup || isPencilMode
@@ -2695,13 +2724,13 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                                 />
                             </button>
                         )}
-                    <ElementPropertiesToolbar />
+                    {canEdit && <ElementPropertiesToolbar />}
                     <ChromeReveal shown={mapFirstPaint} order={4}>
                         <LegendPanel />
                     </ChromeReveal>
-                    <RuleWizard />
+                    {canEdit && <RuleWizard />}
                     <MetaPropertiesPanel />
-                    {!isMobile && (
+                    {!isMobile && canEdit && (
                         <GeoJsonEditorPane
                             open={geoJsonEditorOpen}
                             onClose={(): void => setGeoJsonEditorOpen(false)}
@@ -2736,6 +2765,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                             marker={placeMarker.marker}
                             feed={cameraFeed}
                             readAnchor={readMapAnchor}
+                            canAdd={canEdit}
                             onAddPoint={addPlaceAsPoint}
                             onAddArea={addPlaceAsArea}
                             onDismiss={dismissPlaceMarker}

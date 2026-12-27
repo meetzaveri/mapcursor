@@ -356,6 +356,65 @@ test.describe('data-driven rules', () => {
         expect(second.classes[0].styleValue).toBe(COLOUR)
     })
 
+    test('a file opened over the map it came from is drawn, rules included', async ({
+        page,
+    }) => {
+        await placePoint(page, at)
+        await settle(page, 'point')
+        await openWithRules(page, [rule('point', 'fillColor', COLOUR)])
+        await expect
+            .poll(async () => (await painted(page, 'point')).fill)
+            .toBe(COLOUR)
+        const drawnIds = () =>
+            page
+                .locator('[data-component-id]')
+                .evaluateAll((els) => els.map((el) => el.dataset.componentId))
+        let previous = await drawnIds()
+        expect(previous).toHaveLength(1)
+
+        await page.click('[title="Menu"]')
+        await page.getByText('Export data').click()
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByText('Export as JSON').click(),
+        ])
+        const buffer = readFileSync(await download.path())
+
+        // Twice: the second time the file is opened over its own import.
+        for (let i = 0; i < 2; i++) {
+            await page.click('[title="Menu"]')
+            await page.getByText('Import data').click()
+            const [chooser] = await Promise.all([
+                page.waitForEvent('filechooser'),
+                page.getByText('Import JSON').click(),
+            ])
+            await chooser.setFiles({
+                name: 'canvas.json',
+                mimeType: 'application/json',
+                buffer,
+            })
+            await page
+                .getByRole('button', { name: 'Open as new canvas' })
+                .click()
+            await expect
+                .poll(async () => {
+                    const ids = await drawnIds()
+                    return ids.length === 1 && ids[0] !== previous[0]
+                })
+                .toBe(true)
+            await expect
+                .poll(async () => (await painted(page, 'point'))?.fill)
+                .toBe(COLOUR)
+            previous = await drawnIds()
+        }
+
+        await page.reload()
+        await expect.poll(drawnIds).toEqual(previous)
+        await expect
+            .poll(async () => (await painted(page, 'point'))?.fill)
+            .toBe(COLOUR)
+    })
+
     test('the wizard makes a rule for any style, and the list previews and reorders them', async ({
         page,
     }) => {

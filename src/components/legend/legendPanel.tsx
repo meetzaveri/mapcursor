@@ -57,6 +57,7 @@ export function LegendList({
         applyLegendPresetToSelection,
         classifications,
         ruleWizard,
+        canEdit,
     } = useBaseContext()
     const selection = readSelectedPresetTarget(selectedComponent)
     const selectedType = blockMismatches
@@ -77,7 +78,7 @@ export function LegendList({
         !!selectedType && preset.elementType !== selectedType.componentType
 
     const onRowTap = (preset: LegendPreset): void => {
-        if (!isMismatch(preset)) return
+        if (!canEdit || !isMismatch(preset)) return
         setBlockedId((current) => (current === preset.id ? null : preset.id))
     }
 
@@ -86,7 +87,9 @@ export function LegendList({
             <SectionHeader
                 title="Categorize by data"
                 action="+ Add rule"
-                onAction={(): void => ruleWizard.show(null)}
+                onAction={
+                    canEdit ? (): void => ruleWizard.show(null) : undefined
+                }
             />
             {classifications.length > 0 ? (
                 <RuleList />
@@ -99,7 +102,7 @@ export function LegendList({
             <SectionHeader
                 title="Legend presets"
                 action="+ New preset"
-                onAction={onCreate}
+                onAction={canEdit ? onCreate : undefined}
                 divided
             />
             {presets.length === 0 && (
@@ -154,7 +157,7 @@ export function LegendList({
                                     {LEGEND_TYPE_LABELS[preset.elementType]}
                                 </div>
                             </div>
-                            {!mismatched && (
+                            {canEdit && !mismatched && (
                                 <div
                                     className="flex items-center gap-1 shrink-0 overflow-hidden
                                     max-w-0 opacity-0
@@ -269,8 +272,13 @@ export function useLegendWizard(): {
 }
 
 export default function LegendPanel(): ReactElement | null {
-    const { legendPresets, legendPresetCounts, deleteLegendPreset } =
-        useBaseContext()
+    const {
+        legendPresets,
+        legendPresetCounts,
+        deleteLegendPreset,
+        classifications,
+        canEdit,
+    } = useBaseContext()
     const { isMobile } = useMediaQueryUtils()
     const wizard = useLegendWizard()
     const [collapsed, setCollapsed] = useState(false)
@@ -285,7 +293,9 @@ export default function LegendPanel(): ReactElement | null {
         window.dispatchEvent(new CustomEvent(LEGEND_PANEL_MOVED_EVENT))
     }, [isFloating])
 
-    if (isMobile) return null
+    const nothingToShow =
+        !canEdit && legendPresets.length === 0 && classifications.length === 0
+    if (isMobile || nothingToShow) return null
 
     return (
         <>
