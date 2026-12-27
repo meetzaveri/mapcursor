@@ -13,6 +13,8 @@ import type {
     GetMetaValuesForObjectsQueryVariables,
     GetMetaValuesForBaseQuery,
     GetMetaValuesForBaseQueryVariables,
+    GetMetaValuesForPropertiesQuery,
+    GetMetaValuesForPropertiesQueryVariables,
 } from '../generated'
 
 export const GET_COMPONENT_TYPES: TypedDocumentNode<
@@ -45,7 +47,13 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
         # needs none.
         base: bases_base_by_pk(id: $baseId) {
             id
-            isPublic
+            createdBy
+            access {
+                id
+                subjectType
+                subjectId
+                role
+            }
             mapAnchorLng
             mapAnchorLat
             mapAnchorZoom
@@ -84,12 +92,40 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
             position
             createdBy
         }
+        # Classification rules ride along for the legend's reason: the
+        # legend shows them, and they must be known before objects paint.
+        classifications: legends_classification(
+            where: { baseId: { _eq: $baseId } }
+            order_by: { position: asc }
+        ) {
+            id
+            baseId
+            propertyId
+            elementType
+            kind
+            styleKey
+            fallbackValue
+            datasetId
+            position
+            createdBy
+            classes(order_by: { position: asc }) {
+                id
+                styleValue
+                position
+                min
+                max
+                value
+                label
+            }
+        }
         components: components_component(
             where: { baseId: { _eq: $baseId } }
             order_by: { position: asc }
         ) {
             id
             componentType
+            origin
+            datasetId
             legendPresetId
             zoomResistant
             children
@@ -109,6 +145,13 @@ export const GET_COMPONENTS_FOR_BASE_QUERY: TypedDocumentNode<
             fillType
             textColor
             opacity
+            fillColor
+            strokeOpacity
+            borderColor
+            borderWidth
+            pointRadius
+            icon
+            iconSize
             position
         }
     }
@@ -186,6 +229,24 @@ export const GET_META_VALUES_FOR_BASE: TypedDocumentNode<
             objectType
             value
             createdBy
+        }
+    }
+`
+
+export const GET_META_VALUES_FOR_PROPERTIES: TypedDocumentNode<
+    GetMetaValuesForPropertiesQuery,
+    GetMetaValuesForPropertiesQueryVariables
+> = gql`
+    query getMetaValuesForProperties($baseId: uuid!, $propertyIds: [uuid!]!) {
+        metaValues: meta_propertyValue(
+            where: {
+                baseId: { _eq: $baseId }
+                propertyId: { _in: $propertyIds }
+            }
+        ) {
+            propertyId
+            objectId
+            value
         }
     }
 `

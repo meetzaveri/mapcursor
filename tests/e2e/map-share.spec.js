@@ -2,6 +2,7 @@ import { test, expect } from './helpers/test.js'
 import {
     assertComponentColumns,
     baseRow,
+    mockAuth,
     GQL_MOCK_RESPONSES,
     readCamera,
     pointAt,
@@ -37,6 +38,7 @@ const point = (id, x, y) => ({
 
 async function mockBase(page, { base, components = [] } = {}) {
     const requests = []
+    await mockAuth(page)
     await page.route('**/v1/graphql', async (route) => {
         let data = {}
         let errors = null
@@ -277,8 +279,9 @@ test.describe('sharing a map stamps its geography on the base row', () => {
         expect(assertComponentColumns(requests)).toBeGreaterThan(0)
 
         expect(
-            requests.some((r) => r.operationName === 'updateBaseVisibility')
-        ).toBe(true)
+            requests.find((r) => r.operationName === 'setPublicAccess')
+                ?.variables.role
+        ).toBe('viewer')
 
         await expect(page.locator('text=/\\/map\\//')).toHaveCount(1)
     })
@@ -292,7 +295,8 @@ test.describe('re-sharing an already-persisted base', () => {
         const requests = await mockBase(page, {
             base: baseRow({
                 id: BASE_ID,
-                isPublic: false,
+                createdBy: 'test-user-id',
+                publicRole: null,
                 anchor: ANCHOR,
                 landing: LANDING,
             }),
@@ -314,6 +318,7 @@ test.describe('re-sharing an already-persisted base', () => {
         )
         expect(shared).toBeTruthy()
         expect(shared.variables.id).toBe(BASE_ID)
+        expect(shared.variables.role).toBe('viewer')
         expect(Number.isFinite(shared.variables.landingLng)).toBe(true)
         expect(Number.isFinite(shared.variables.landingZoom)).toBe(true)
         expect(requests.some((r) => r.operationName === 'createBase')).toBe(

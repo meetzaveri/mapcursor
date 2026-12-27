@@ -75,11 +75,106 @@ export type String_Comparison_Exp = {
   _similar?: string | null | undefined;
 };
 
+export type Bases_Access_Aggregate_Bool_Exp = {
+  count?: Bases_Access_Aggregate_Bool_Exp_Count | null | undefined;
+};
+
+export type Bases_Access_Aggregate_Bool_Exp_Count = {
+  arguments?: Array<Bases_Access_Select_Column> | null | undefined;
+  distinct?: boolean | null | undefined;
+  filter?: Bases_Access_Bool_Exp | null | undefined;
+  predicate: Int_Comparison_Exp;
+};
+
+/** input type for inserting array relation for remote table "bases.access" */
+export type Bases_Access_Arr_Rel_Insert_Input = {
+  data: Array<Bases_Access_Insert_Input>;
+  /** upsert condition */
+  on_conflict?: Bases_Access_On_Conflict | null | undefined;
+};
+
+/** Boolean expression to filter rows from the table "bases.access". All fields are combined with a logical 'AND'. */
+export type Bases_Access_Bool_Exp = {
+  _and?: Array<Bases_Access_Bool_Exp> | null | undefined;
+  _not?: Bases_Access_Bool_Exp | null | undefined;
+  _or?: Array<Bases_Access_Bool_Exp> | null | undefined;
+  base?: Bases_Base_Bool_Exp | null | undefined;
+  baseId?: Uuid_Comparison_Exp | null | undefined;
+  createdAt?: Timestamptz_Comparison_Exp | null | undefined;
+  createdBy?: String_Comparison_Exp | null | undefined;
+  id?: Uuid_Comparison_Exp | null | undefined;
+  role?: String_Comparison_Exp | null | undefined;
+  subjectId?: String_Comparison_Exp | null | undefined;
+  subjectType?: String_Comparison_Exp | null | undefined;
+};
+
+/** unique or primary key constraints on table "bases.access" */
+export type Bases_Access_Constraint =
+  /** unique or primary key constraint on columns "subjectType", "subjectId", "baseId" */
+  | 'access_base_subject_key'
+  /** unique or primary key constraint on columns "id" */
+  | 'access_pkey';
+
+/** input type for inserting data into table "bases.access" */
+export type Bases_Access_Insert_Input = {
+  base?: Bases_Base_Obj_Rel_Insert_Input | null | undefined;
+  baseId?: string | null | undefined;
+  createdAt?: string | null | undefined;
+  createdBy?: string | null | undefined;
+  id?: string | null | undefined;
+  role?: string | null | undefined;
+  subjectId?: string | null | undefined;
+  subjectType?: string | null | undefined;
+};
+
+/** on_conflict condition type for table "bases.access" */
+export type Bases_Access_On_Conflict = {
+  constraint: Bases_Access_Constraint;
+  update_columns?: Array<Bases_Access_Update_Column>;
+  where?: Bases_Access_Bool_Exp | null | undefined;
+};
+
+/** select columns of table "bases.access" */
+export type Bases_Access_Select_Column =
+  /** column name */
+  | 'baseId'
+  /** column name */
+  | 'createdAt'
+  /** column name */
+  | 'createdBy'
+  /** column name */
+  | 'id'
+  /** column name */
+  | 'role'
+  /** column name */
+  | 'subjectId'
+  /** column name */
+  | 'subjectType';
+
+/** update columns of table "bases.access" */
+export type Bases_Access_Update_Column =
+  /** column name */
+  | 'baseId'
+  /** column name */
+  | 'createdAt'
+  /** column name */
+  | 'createdBy'
+  /** column name */
+  | 'id'
+  /** column name */
+  | 'role'
+  /** column name */
+  | 'subjectId'
+  /** column name */
+  | 'subjectType';
+
 /** Boolean expression to filter rows from the table "bases.base". All fields are combined with a logical 'AND'. */
 export type Bases_Base_Bool_Exp = {
   _and?: Array<Bases_Base_Bool_Exp> | null | undefined;
   _not?: Bases_Base_Bool_Exp | null | undefined;
   _or?: Array<Bases_Base_Bool_Exp> | null | undefined;
+  access?: Bases_Access_Bool_Exp | null | undefined;
+  access_aggregate?: Bases_Access_Aggregate_Bool_Exp | null | undefined;
   createdAt?: Bigint_Comparison_Exp | null | undefined;
   createdBy?: String_Comparison_Exp | null | undefined;
   id?: Uuid_Comparison_Exp | null | undefined;
@@ -104,6 +199,7 @@ export type Bases_Base_Constraint =
 
 /** input type for inserting data into table "bases.base" */
 export type Bases_Base_Insert_Input = {
+  access?: Bases_Access_Arr_Rel_Insert_Input | null | undefined;
   createdAt?: number | null | undefined;
   createdBy?: string | null | undefined;
   id?: string | null | undefined;
@@ -184,20 +280,29 @@ export type Components_Component_Bool_Exp = {
   base?: Bases_Base_Bool_Exp | null | undefined;
   baseId?: Uuid_Comparison_Exp | null | undefined;
   baseName?: String_Comparison_Exp | null | undefined;
+  borderColor?: String_Comparison_Exp | null | undefined;
+  borderWidth?: Float8_Comparison_Exp | null | undefined;
   children?: Jsonb_Comparison_Exp | null | undefined;
   componentType?: String_Comparison_Exp | null | undefined;
   createdAt?: Bigint_Comparison_Exp | null | undefined;
   createdBy?: String_Comparison_Exp | null | undefined;
+  datasetId?: Uuid_Comparison_Exp | null | undefined;
   fill?: String_Comparison_Exp | null | undefined;
+  fillColor?: String_Comparison_Exp | null | undefined;
   fillType?: String_Comparison_Exp | null | undefined;
   height?: Float8_Comparison_Exp | null | undefined;
+  icon?: String_Comparison_Exp | null | undefined;
+  iconSize?: Float8_Comparison_Exp | null | undefined;
   id?: Uuid_Comparison_Exp | null | undefined;
   legendPresetId?: Uuid_Comparison_Exp | null | undefined;
   linewidth?: Float8_Comparison_Exp | null | undefined;
   metadata?: Jsonb_Comparison_Exp | null | undefined;
   opacity?: Float_Comparison_Exp | null | undefined;
+  origin?: String_Comparison_Exp | null | undefined;
+  pointRadius?: Float8_Comparison_Exp | null | undefined;
   position?: Int_Comparison_Exp | null | undefined;
   stroke?: String_Comparison_Exp | null | undefined;
+  strokeOpacity?: Float8_Comparison_Exp | null | undefined;
   strokeType?: String_Comparison_Exp | null | undefined;
   textColor?: String_Comparison_Exp | null | undefined;
   updatedBy?: String_Comparison_Exp | null | undefined;
@@ -223,20 +328,31 @@ export type Components_Component_Insert_Input = {
   base?: Bases_Base_Obj_Rel_Insert_Input | null | undefined;
   baseId?: string | null | undefined;
   baseName?: string | null | undefined;
+  borderColor?: string | null | undefined;
+  borderWidth?: unknown;
   children?: unknown;
   componentType?: string | null | undefined;
   createdAt?: number | null | undefined;
   createdBy?: string | null | undefined;
+  /** One id per GeoJSON import (FeatureCollection). NULL for drawn objects. No FK yet: a datasets table may be added later with these ids as its keys. */
+  datasetId?: string | null | undefined;
   fill?: string | null | undefined;
+  fillColor?: string | null | undefined;
   fillType?: string | null | undefined;
   height?: unknown;
+  icon?: string | null | undefined;
+  iconSize?: unknown;
   id?: string | null | undefined;
   legendPresetId?: string | null | undefined;
   linewidth?: unknown;
   metadata?: unknown;
   opacity?: number | null | undefined;
+  /** Where the object was born: drawn on the canvas, or imported from GeoJSON. Provenance, not editability: it does not change when the object is edited. */
+  origin?: string | null | undefined;
+  pointRadius?: unknown;
   position?: number | null | undefined;
   stroke?: string | null | undefined;
+  strokeOpacity?: unknown;
   strokeType?: string | null | undefined;
   textColor?: string | null | undefined;
   updatedBy?: string | null | undefined;
@@ -269,20 +385,31 @@ export type Components_Component_On_Conflict = {
 export type Components_Component_Set_Input = {
   baseId?: string | null | undefined;
   baseName?: string | null | undefined;
+  borderColor?: string | null | undefined;
+  borderWidth?: unknown;
   children?: unknown;
   componentType?: string | null | undefined;
   createdAt?: number | null | undefined;
   createdBy?: string | null | undefined;
+  /** One id per GeoJSON import (FeatureCollection). NULL for drawn objects. No FK yet: a datasets table may be added later with these ids as its keys. */
+  datasetId?: string | null | undefined;
   fill?: string | null | undefined;
+  fillColor?: string | null | undefined;
   fillType?: string | null | undefined;
   height?: unknown;
+  icon?: string | null | undefined;
+  iconSize?: unknown;
   id?: string | null | undefined;
   legendPresetId?: string | null | undefined;
   linewidth?: unknown;
   metadata?: unknown;
   opacity?: number | null | undefined;
+  /** Where the object was born: drawn on the canvas, or imported from GeoJSON. Provenance, not editability: it does not change when the object is edited. */
+  origin?: string | null | undefined;
+  pointRadius?: unknown;
   position?: number | null | undefined;
   stroke?: string | null | undefined;
+  strokeOpacity?: unknown;
   strokeType?: string | null | undefined;
   textColor?: string | null | undefined;
   updatedBy?: string | null | undefined;
@@ -304,6 +431,10 @@ export type Components_Component_Update_Column =
   /** column name */
   | 'baseName'
   /** column name */
+  | 'borderColor'
+  /** column name */
+  | 'borderWidth'
+  /** column name */
   | 'children'
   /** column name */
   | 'componentType'
@@ -312,11 +443,19 @@ export type Components_Component_Update_Column =
   /** column name */
   | 'createdBy'
   /** column name */
+  | 'datasetId'
+  /** column name */
   | 'fill'
+  /** column name */
+  | 'fillColor'
   /** column name */
   | 'fillType'
   /** column name */
   | 'height'
+  /** column name */
+  | 'icon'
+  /** column name */
+  | 'iconSize'
   /** column name */
   | 'id'
   /** column name */
@@ -328,9 +467,15 @@ export type Components_Component_Update_Column =
   /** column name */
   | 'opacity'
   /** column name */
+  | 'origin'
+  /** column name */
+  | 'pointRadius'
+  /** column name */
   | 'position'
   /** column name */
   | 'stroke'
+  /** column name */
+  | 'strokeOpacity'
   /** column name */
   | 'strokeType'
   /** column name */
@@ -393,6 +538,287 @@ export type Jsonb_Comparison_Exp = {
   _lte?: unknown;
   _neq?: unknown;
   _nin?: Array<unknown> | null | undefined;
+};
+
+export type Legends_ClassificationClass_Aggregate_Bool_Exp = {
+  count?: Legends_ClassificationClass_Aggregate_Bool_Exp_Count | null | undefined;
+};
+
+export type Legends_ClassificationClass_Aggregate_Bool_Exp_Count = {
+  arguments?: Array<Legends_ClassificationClass_Select_Column> | null | undefined;
+  distinct?: boolean | null | undefined;
+  filter?: Legends_ClassificationClass_Bool_Exp | null | undefined;
+  predicate: Int_Comparison_Exp;
+};
+
+/** input type for inserting array relation for remote table "legends.classificationClass" */
+export type Legends_ClassificationClass_Arr_Rel_Insert_Input = {
+  data: Array<Legends_ClassificationClass_Insert_Input>;
+  /** upsert condition */
+  on_conflict?: Legends_ClassificationClass_On_Conflict | null | undefined;
+};
+
+/** Boolean expression to filter rows from the table "legends.classificationClass". All fields are combined with a logical 'AND'. */
+export type Legends_ClassificationClass_Bool_Exp = {
+  _and?: Array<Legends_ClassificationClass_Bool_Exp> | null | undefined;
+  _not?: Legends_ClassificationClass_Bool_Exp | null | undefined;
+  _or?: Array<Legends_ClassificationClass_Bool_Exp> | null | undefined;
+  base?: Bases_Base_Bool_Exp | null | undefined;
+  baseId?: Uuid_Comparison_Exp | null | undefined;
+  classification?: Legends_Classification_Bool_Exp | null | undefined;
+  classificationId?: Uuid_Comparison_Exp | null | undefined;
+  createdAt?: Bigint_Comparison_Exp | null | undefined;
+  id?: Uuid_Comparison_Exp | null | undefined;
+  label?: String_Comparison_Exp | null | undefined;
+  max?: Numeric_Comparison_Exp | null | undefined;
+  min?: Numeric_Comparison_Exp | null | undefined;
+  position?: Int_Comparison_Exp | null | undefined;
+  styleValue?: Jsonb_Comparison_Exp | null | undefined;
+  updatedAt?: Bigint_Comparison_Exp | null | undefined;
+  value?: String_Comparison_Exp | null | undefined;
+};
+
+/** unique or primary key constraints on table "legends.classificationClass" */
+export type Legends_ClassificationClass_Constraint =
+  /** unique or primary key constraint on columns "id" */
+  | 'classificationClass_pkey';
+
+/** input type for inserting data into table "legends.classificationClass" */
+export type Legends_ClassificationClass_Insert_Input = {
+  base?: Bases_Base_Obj_Rel_Insert_Input | null | undefined;
+  baseId?: string | null | undefined;
+  classification?: Legends_Classification_Obj_Rel_Insert_Input | null | undefined;
+  classificationId?: string | null | undefined;
+  createdAt?: number | null | undefined;
+  id?: string | null | undefined;
+  /** Optional legend text; NULL = generated from the range or value. */
+  label?: string | null | undefined;
+  /** Range rules: exclusive upper bound. NULL = no upper bound. */
+  max?: number | null | undefined;
+  /** Range rules: inclusive lower bound. NULL = no lower bound. */
+  min?: number | null | undefined;
+  position?: number | null | undefined;
+  styleValue?: unknown;
+  updatedAt?: number | null | undefined;
+  /** Category rules: the exact text value this class matches. */
+  value?: string | null | undefined;
+};
+
+/** on_conflict condition type for table "legends.classificationClass" */
+export type Legends_ClassificationClass_On_Conflict = {
+  constraint: Legends_ClassificationClass_Constraint;
+  update_columns?: Array<Legends_ClassificationClass_Update_Column>;
+  where?: Legends_ClassificationClass_Bool_Exp | null | undefined;
+};
+
+/** select columns of table "legends.classificationClass" */
+export type Legends_ClassificationClass_Select_Column =
+  /** column name */
+  | 'baseId'
+  /** column name */
+  | 'classificationId'
+  /** column name */
+  | 'createdAt'
+  /** column name */
+  | 'id'
+  /** column name */
+  | 'label'
+  /** column name */
+  | 'max'
+  /** column name */
+  | 'min'
+  /** column name */
+  | 'position'
+  /** column name */
+  | 'styleValue'
+  /** column name */
+  | 'updatedAt'
+  /** column name */
+  | 'value';
+
+/** update columns of table "legends.classificationClass" */
+export type Legends_ClassificationClass_Update_Column =
+  /** column name */
+  | 'baseId'
+  /** column name */
+  | 'classificationId'
+  /** column name */
+  | 'createdAt'
+  /** column name */
+  | 'id'
+  /** column name */
+  | 'label'
+  /** column name */
+  | 'max'
+  /** column name */
+  | 'min'
+  /** column name */
+  | 'position'
+  /** column name */
+  | 'styleValue'
+  /** column name */
+  | 'updatedAt'
+  /** column name */
+  | 'value';
+
+/** append existing jsonb value of filtered columns with new jsonb value */
+export type Legends_Classification_Append_Input = {
+  fallbackValue?: unknown;
+};
+
+/** Boolean expression to filter rows from the table "legends.classification". All fields are combined with a logical 'AND'. */
+export type Legends_Classification_Bool_Exp = {
+  _and?: Array<Legends_Classification_Bool_Exp> | null | undefined;
+  _not?: Legends_Classification_Bool_Exp | null | undefined;
+  _or?: Array<Legends_Classification_Bool_Exp> | null | undefined;
+  base?: Bases_Base_Bool_Exp | null | undefined;
+  baseId?: Uuid_Comparison_Exp | null | undefined;
+  classes?: Legends_ClassificationClass_Bool_Exp | null | undefined;
+  classes_aggregate?: Legends_ClassificationClass_Aggregate_Bool_Exp | null | undefined;
+  createdAt?: Bigint_Comparison_Exp | null | undefined;
+  createdBy?: String_Comparison_Exp | null | undefined;
+  datasetId?: Uuid_Comparison_Exp | null | undefined;
+  elementType?: String_Comparison_Exp | null | undefined;
+  fallbackValue?: Jsonb_Comparison_Exp | null | undefined;
+  id?: Uuid_Comparison_Exp | null | undefined;
+  kind?: String_Comparison_Exp | null | undefined;
+  position?: Int_Comparison_Exp | null | undefined;
+  property?: Meta_Property_Bool_Exp | null | undefined;
+  propertyId?: Uuid_Comparison_Exp | null | undefined;
+  styleKey?: String_Comparison_Exp | null | undefined;
+  updatedAt?: Bigint_Comparison_Exp | null | undefined;
+  updatedBy?: String_Comparison_Exp | null | undefined;
+};
+
+/** unique or primary key constraints on table "legends.classification" */
+export type Legends_Classification_Constraint =
+  /** unique or primary key constraint on columns "id" */
+  | 'classification_pkey';
+
+/** delete the field or element with specified path (for JSON arrays, negative integers count from the end) */
+export type Legends_Classification_Delete_At_Path_Input = {
+  fallbackValue?: Array<string> | null | undefined;
+};
+
+/** delete the array element with specified index (negative integers count from the end). throws an error if top level container is not an array */
+export type Legends_Classification_Delete_Elem_Input = {
+  fallbackValue?: number | null | undefined;
+};
+
+/** delete key/value pair or string element. key/value pairs are matched based on their key value */
+export type Legends_Classification_Delete_Key_Input = {
+  fallbackValue?: string | null | undefined;
+};
+
+/** input type for incrementing numeric columns in table "legends.classification" */
+export type Legends_Classification_Inc_Input = {
+  createdAt?: number | null | undefined;
+  position?: number | null | undefined;
+  updatedAt?: number | null | undefined;
+};
+
+/** input type for inserting data into table "legends.classification" */
+export type Legends_Classification_Insert_Input = {
+  base?: Bases_Base_Obj_Rel_Insert_Input | null | undefined;
+  baseId?: string | null | undefined;
+  classes?: Legends_ClassificationClass_Arr_Rel_Insert_Input | null | undefined;
+  createdAt?: number | null | undefined;
+  createdBy?: string | null | undefined;
+  datasetId?: string | null | undefined;
+  elementType?: string | null | undefined;
+  fallbackValue?: unknown;
+  id?: string | null | undefined;
+  kind?: string | null | undefined;
+  position?: number | null | undefined;
+  property?: Meta_Property_Obj_Rel_Insert_Input | null | undefined;
+  propertyId?: string | null | undefined;
+  styleKey?: string | null | undefined;
+  updatedAt?: number | null | undefined;
+  updatedBy?: string | null | undefined;
+};
+
+/** input type for inserting object relation for remote table "legends.classification" */
+export type Legends_Classification_Obj_Rel_Insert_Input = {
+  data: Legends_Classification_Insert_Input;
+  /** upsert condition */
+  on_conflict?: Legends_Classification_On_Conflict | null | undefined;
+};
+
+/** on_conflict condition type for table "legends.classification" */
+export type Legends_Classification_On_Conflict = {
+  constraint: Legends_Classification_Constraint;
+  update_columns?: Array<Legends_Classification_Update_Column>;
+  where?: Legends_Classification_Bool_Exp | null | undefined;
+};
+
+/** prepend existing jsonb value of filtered columns with new jsonb value */
+export type Legends_Classification_Prepend_Input = {
+  fallbackValue?: unknown;
+};
+
+/** input type for updating data in table "legends.classification" */
+export type Legends_Classification_Set_Input = {
+  baseId?: string | null | undefined;
+  createdAt?: number | null | undefined;
+  createdBy?: string | null | undefined;
+  datasetId?: string | null | undefined;
+  elementType?: string | null | undefined;
+  fallbackValue?: unknown;
+  id?: string | null | undefined;
+  kind?: string | null | undefined;
+  position?: number | null | undefined;
+  propertyId?: string | null | undefined;
+  styleKey?: string | null | undefined;
+  updatedAt?: number | null | undefined;
+  updatedBy?: string | null | undefined;
+};
+
+/** update columns of table "legends.classification" */
+export type Legends_Classification_Update_Column =
+  /** column name */
+  | 'baseId'
+  /** column name */
+  | 'createdAt'
+  /** column name */
+  | 'createdBy'
+  /** column name */
+  | 'datasetId'
+  /** column name */
+  | 'elementType'
+  /** column name */
+  | 'fallbackValue'
+  /** column name */
+  | 'id'
+  /** column name */
+  | 'kind'
+  /** column name */
+  | 'position'
+  /** column name */
+  | 'propertyId'
+  /** column name */
+  | 'styleKey'
+  /** column name */
+  | 'updatedAt'
+  /** column name */
+  | 'updatedBy';
+
+export type Legends_Classification_Updates = {
+  /** append existing jsonb value of filtered columns with new jsonb value */
+  _append?: Legends_Classification_Append_Input | null | undefined;
+  /** delete the field or element with specified path (for JSON arrays, negative integers count from the end) */
+  _delete_at_path?: Legends_Classification_Delete_At_Path_Input | null | undefined;
+  /** delete the array element with specified index (negative integers count from the end). throws an error if top level container is not an array */
+  _delete_elem?: Legends_Classification_Delete_Elem_Input | null | undefined;
+  /** delete key/value pair or string element. key/value pairs are matched based on their key value */
+  _delete_key?: Legends_Classification_Delete_Key_Input | null | undefined;
+  /** increments the numeric columns with given value of the filtered values */
+  _inc?: Legends_Classification_Inc_Input | null | undefined;
+  /** prepend existing jsonb value of filtered columns with new jsonb value */
+  _prepend?: Legends_Classification_Prepend_Input | null | undefined;
+  /** sets the columns of the filtered rows to the given values */
+  _set?: Legends_Classification_Set_Input | null | undefined;
+  /** filter the rows which have to be updated */
+  where: Legends_Classification_Bool_Exp;
 };
 
 export type Legends_Preset_Aggregate_Bool_Exp = {
@@ -541,6 +967,8 @@ export type Meta_PropertyType_Enum =
   | 'email'
   | 'image'
   | 'integer'
+  /** any finite number, decimals allowed; integer stays whole-number only */
+  | 'number'
   | 'text';
 
 /** Boolean expression to compare columns of type "meta_propertyType_enum". All fields are combined with logical 'AND'. */
@@ -762,6 +1190,19 @@ export type Meta_Property_Update_Column =
   /** column name */
   | 'updatedBy';
 
+/** Boolean expression to compare columns of type "numeric". All fields are combined with logical 'AND'. */
+export type Numeric_Comparison_Exp = {
+  _eq?: number | null | undefined;
+  _gt?: number | null | undefined;
+  _gte?: number | null | undefined;
+  _in?: Array<number> | null | undefined;
+  _is_null?: boolean | null | undefined;
+  _lt?: number | null | undefined;
+  _lte?: number | null | undefined;
+  _neq?: number | null | undefined;
+  _nin?: Array<number> | null | undefined;
+};
+
 /** Boolean expression to compare columns of type "timestamptz". All fields are combined with logical 'AND'. */
 export type Timestamptz_Comparison_Exp = {
   _eq?: string | null | undefined;
@@ -773,18 +1214,6 @@ export type Timestamptz_Comparison_Exp = {
   _lte?: string | null | undefined;
   _neq?: string | null | undefined;
   _nin?: Array<string> | null | undefined;
-};
-
-/** input type for inserting data into table "users.user" */
-export type Users_User_Insert_Input = {
-  createdAt?: string | null | undefined;
-  email?: string | null | undefined;
-  firstName?: string | null | undefined;
-  id?: string | null | undefined;
-  isActive?: boolean | null | undefined;
-  lastName?: string | null | undefined;
-  nickname?: string | null | undefined;
-  planId?: string | null | undefined;
 };
 
 /** Boolean expression to compare columns of type "uuid". All fields are combined with logical 'AND'. */
@@ -829,13 +1258,6 @@ export type InsertBulkComponentsMutationVariables = Exact<{
 
 export type InsertBulkComponentsMutation = { insert_components_component: { affected_rows: number, returning: Array<{ baseId: string, componentType: string, id: string }> } | null };
 
-export type InsertUserMutationVariables = Exact<{
-  object?: Users_User_Insert_Input;
-}>;
-
-
-export type InsertUserMutation = { user: { id: string, firstName: string | null } | null };
-
 export type CreateBaseMutationVariables = Exact<{
   object?: Bases_Base_Insert_Input;
 }>;
@@ -850,22 +1272,31 @@ export type DeleteComponentsMutationVariables = Exact<{
 
 export type DeleteComponentsMutation = { deleteComponents: { affected_rows: number } | null };
 
-export type UpdateBaseVisibilityMutationVariables = Exact<{
-  id?: string | null | undefined;
+export type SetPublicAccessMutationVariables = Exact<{
+  baseId: string;
+  role: string;
 }>;
 
 
-export type UpdateBaseVisibilityMutation = { update_bases_base_by_pk: { id: string, isPublic: boolean } | null };
+export type SetPublicAccessMutation = { access: { id: string, role: string } | null };
 
 export type SharePersistedBaseMutationVariables = Exact<{
   id: string;
+  role: string;
   landingLng?: unknown;
   landingLat?: unknown;
   landingZoom?: unknown;
 }>;
 
 
-export type SharePersistedBaseMutation = { base: { id: string, isPublic: boolean } | null };
+export type SharePersistedBaseMutation = { base: { id: string } | null, access: { id: string, role: string } | null };
+
+export type StopSharingBaseMutationVariables = Exact<{
+  baseId: string;
+}>;
+
+
+export type StopSharingBaseMutation = { access: { affected_rows: number } | null };
 
 export type UpdateUserRevisitCountMutationVariables = Exact<{
   userId: string;
@@ -970,6 +1401,36 @@ export type DeleteMetaValueByCellMutationVariables = Exact<{
 
 export type DeleteMetaValueByCellMutation = { delete_meta_propertyValue: { affected_rows: number } | null };
 
+export type SaveClassificationMutationVariables = Exact<{
+  id: string;
+  rule: Legends_Classification_Insert_Input;
+  classes: Array<Legends_ClassificationClass_Insert_Input> | Legends_ClassificationClass_Insert_Input;
+}>;
+
+
+export type SaveClassificationMutation = { rule: { id: string } | null, cleared: { affected_rows: number } | null, classes: { affected_rows: number } | null };
+
+export type ReorderClassificationsMutationVariables = Exact<{
+  updates: Array<Legends_Classification_Updates> | Legends_Classification_Updates;
+}>;
+
+
+export type ReorderClassificationsMutation = { update_legends_classification_many: Array<{ affected_rows: number } | null> | null };
+
+export type DeleteClassificationMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type DeleteClassificationMutation = { delete_legends_classification_by_pk: { id: string } | null };
+
+export type InsertBulkClassificationsMutationVariables = Exact<{
+  objects: Array<Legends_Classification_Insert_Input> | Legends_Classification_Insert_Input;
+}>;
+
+
+export type InsertBulkClassificationsMutation = { insert_legends_classification: { affected_rows: number } | null };
+
 export type GetComponentTypesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -980,7 +1441,7 @@ export type GetComponentsForBaseQueryVariables = Exact<{
 }>;
 
 
-export type GetComponentsForBaseQuery = { base: { id: string, isPublic: boolean, mapAnchorLng: unknown, mapAnchorLat: unknown, mapAnchorZoom: unknown, landingLng: unknown, landingLat: unknown, landingZoom: unknown } | null, legendPresets: Array<{ id: string, baseId: string, name: string, elementType: string, style: unknown, position: number, createdBy: string }>, metaProperties: Array<{ id: string, baseId: string, name: string, type: Meta_PropertyType_Enum, position: number, createdBy: string | null }>, components: Array<{ id: string, componentType: string, legendPresetId: string | null, zoomResistant: boolean | null, children: unknown, metadata: unknown, x: unknown, x1: unknown, x2: unknown, y: unknown, y1: unknown, y2: unknown, fill: string, width: unknown, height: unknown, stroke: string | null, linewidth: unknown, strokeType: string | null, fillType: string | null, textColor: string | null, opacity: number | null, position: number }> };
+export type GetComponentsForBaseQuery = { base: { id: string, createdBy: string | null, mapAnchorLng: unknown, mapAnchorLat: unknown, mapAnchorZoom: unknown, landingLng: unknown, landingLat: unknown, landingZoom: unknown, access: Array<{ id: string, subjectType: string, subjectId: string, role: string }> } | null, legendPresets: Array<{ id: string, baseId: string, name: string, elementType: string, style: unknown, position: number, createdBy: string }>, metaProperties: Array<{ id: string, baseId: string, name: string, type: Meta_PropertyType_Enum, position: number, createdBy: string | null }>, classifications: Array<{ id: string, baseId: string, propertyId: string, elementType: string, kind: string, styleKey: string, fallbackValue: unknown, datasetId: string | null, position: number, createdBy: string, classes: Array<{ id: string, styleValue: unknown, position: number, min: number | null, max: number | null, value: string | null, label: string | null }> }>, components: Array<{ id: string, componentType: string, origin: string, datasetId: string | null, legendPresetId: string | null, zoomResistant: boolean | null, children: unknown, metadata: unknown, x: unknown, x1: unknown, x2: unknown, y: unknown, y1: unknown, y2: unknown, fill: string, width: unknown, height: unknown, stroke: string | null, linewidth: unknown, strokeType: string | null, fillType: string | null, textColor: string | null, opacity: number | null, fillColor: string | null, strokeOpacity: unknown, borderColor: string | null, borderWidth: unknown, pointRadius: unknown, icon: string | null, iconSize: unknown, position: number }> };
 
 export type GetBaseComponentCountQueryVariables = Exact<{
   baseId?: string;
@@ -1012,16 +1473,24 @@ export type GetMetaValuesForBaseQueryVariables = Exact<{
 
 export type GetMetaValuesForBaseQuery = { metaValues: Array<{ id: string, baseId: string, propertyId: string, objectId: string, objectType: Meta_ObjectType_Enum, value: unknown, createdBy: string | null }> };
 
+export type GetMetaValuesForPropertiesQueryVariables = Exact<{
+  baseId: string;
+  propertyIds: Array<string> | string;
+}>;
+
+
+export type GetMetaValuesForPropertiesQuery = { metaValues: Array<{ propertyId: string, objectId: string, value: unknown }> };
+
 
 export const UpdateComponentInfoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"updateComponentInfo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}},"defaultValue":{"kind":"StringValue","value":"","block":false}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"updateObj"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"components_component_set_input"}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"update_components_component_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"pk_columns"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"_set"},"value":{"kind":"Variable","name":{"kind":"Name","value":"updateObj"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]} as unknown as DocumentNode<UpdateComponentInfoMutation, UpdateComponentInfoMutationVariables>;
 export const InsertComponentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertComponent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"object"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"components_component_insert_input"}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"component"},"name":{"kind":"Name","value":"insert_components_component_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"object"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"componentType"}}]}}]}}]} as unknown as DocumentNode<InsertComponentMutation, InsertComponentMutationVariables>;
 export const DeleteComponentByIdDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteComponentById"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_components_component_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"baseId"}}]}}]}}]} as unknown as DocumentNode<DeleteComponentByIdMutation, DeleteComponentByIdMutationVariables>;
 export const InsertBulkComponentsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertBulkComponents"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objects"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"components_component_insert_input"}}}}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"insert_components_component"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"objects"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objects"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}},{"kind":"Field","name":{"kind":"Name","value":"returning"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"componentType"}},{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]}}]} as unknown as DocumentNode<InsertBulkComponentsMutation, InsertBulkComponentsMutationVariables>;
-export const InsertUserDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertUser"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"object"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"users_user_insert_input"}}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"user"},"name":{"kind":"Name","value":"insert_users_user_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"object"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"firstName"}}]}}]}}]} as unknown as DocumentNode<InsertUserMutation, InsertUserMutationVariables>;
 export const CreateBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"createBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"object"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"bases_base_insert_input"}}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"base"},"name":{"kind":"Name","value":"insert_bases_base_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"object"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}}]}}]} as unknown as DocumentNode<CreateBaseMutation, CreateBaseMutationVariables>;
 export const DeleteComponentsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteComponents"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"_in"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"deleteComponents"},"name":{"kind":"Name","value":"delete_components_component"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"id"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_in"},"value":{"kind":"Variable","name":{"kind":"Name","value":"_in"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<DeleteComponentsMutation, DeleteComponentsMutationVariables>;
-export const UpdateBaseVisibilityDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"updateBaseVisibility"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"update_bases_base_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"pk_columns"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"_set"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"isPublic"},"value":{"kind":"BooleanValue","value":true}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"isPublic"}}]}}]}}]} as unknown as DocumentNode<UpdateBaseVisibilityMutation, UpdateBaseVisibilityMutationVariables>;
-export const SharePersistedBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"sharePersistedBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"landingLng"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"float8"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"landingLat"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"float8"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"landingZoom"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"float8"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"base"},"name":{"kind":"Name","value":"update_bases_base_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"pk_columns"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"_set"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"isPublic"},"value":{"kind":"BooleanValue","value":true}},{"kind":"ObjectField","name":{"kind":"Name","value":"landingLng"},"value":{"kind":"Variable","name":{"kind":"Name","value":"landingLng"}}},{"kind":"ObjectField","name":{"kind":"Name","value":"landingLat"},"value":{"kind":"Variable","name":{"kind":"Name","value":"landingLat"}}},{"kind":"ObjectField","name":{"kind":"Name","value":"landingZoom"},"value":{"kind":"Variable","name":{"kind":"Name","value":"landingZoom"}}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"isPublic"}}]}}]}}]} as unknown as DocumentNode<SharePersistedBaseMutation, SharePersistedBaseMutationVariables>;
+export const SetPublicAccessDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"setPublicAccess"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"role"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"access"},"name":{"kind":"Name","value":"insert_bases_access_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}},{"kind":"ObjectField","name":{"kind":"Name","value":"subjectType"},"value":{"kind":"StringValue","value":"public","block":false}},{"kind":"ObjectField","name":{"kind":"Name","value":"subjectId"},"value":{"kind":"StringValue","value":"*","block":false}},{"kind":"ObjectField","name":{"kind":"Name","value":"role"},"value":{"kind":"Variable","name":{"kind":"Name","value":"role"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"on_conflict"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"constraint"},"value":{"kind":"EnumValue","value":"access_base_subject_key"}},{"kind":"ObjectField","name":{"kind":"Name","value":"update_columns"},"value":{"kind":"ListValue","values":[{"kind":"EnumValue","value":"role"}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"role"}}]}}]}}]} as unknown as DocumentNode<SetPublicAccessMutation, SetPublicAccessMutationVariables>;
+export const SharePersistedBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"sharePersistedBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"role"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"landingLng"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"float8"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"landingLat"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"float8"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"landingZoom"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"float8"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"base"},"name":{"kind":"Name","value":"update_bases_base_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"pk_columns"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"_set"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"landingLng"},"value":{"kind":"Variable","name":{"kind":"Name","value":"landingLng"}}},{"kind":"ObjectField","name":{"kind":"Name","value":"landingLat"},"value":{"kind":"Variable","name":{"kind":"Name","value":"landingLat"}}},{"kind":"ObjectField","name":{"kind":"Name","value":"landingZoom"},"value":{"kind":"Variable","name":{"kind":"Name","value":"landingZoom"}}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"access"},"name":{"kind":"Name","value":"insert_bases_access_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}},{"kind":"ObjectField","name":{"kind":"Name","value":"subjectType"},"value":{"kind":"StringValue","value":"public","block":false}},{"kind":"ObjectField","name":{"kind":"Name","value":"subjectId"},"value":{"kind":"StringValue","value":"*","block":false}},{"kind":"ObjectField","name":{"kind":"Name","value":"role"},"value":{"kind":"Variable","name":{"kind":"Name","value":"role"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"on_conflict"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"constraint"},"value":{"kind":"EnumValue","value":"access_base_subject_key"}},{"kind":"ObjectField","name":{"kind":"Name","value":"update_columns"},"value":{"kind":"ListValue","values":[{"kind":"EnumValue","value":"role"}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"role"}}]}}]}}]} as unknown as DocumentNode<SharePersistedBaseMutation, SharePersistedBaseMutationVariables>;
+export const StopSharingBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"stopSharingBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"access"},"name":{"kind":"Name","value":"delete_bases_access"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}},{"kind":"ObjectField","name":{"kind":"Name","value":"subjectType"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"StringValue","value":"public","block":false}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<StopSharingBaseMutation, StopSharingBaseMutationVariables>;
 export const UpdateUserRevisitCountDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"updateUserRevisitCount"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"userId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"lastVisit"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"timestamptz"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"update_users_user_revisits_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"pk_columns"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"user_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"userId"}}}]}},{"kind":"Argument","name":{"kind":"Name","value":"_inc"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"count"},"value":{"kind":"StringValue","value":"1","block":false}}]}},{"kind":"Argument","name":{"kind":"Name","value":"_set"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"last_visit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"lastVisit"}}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"count"}},{"kind":"Field","name":{"kind":"Name","value":"user_id"}},{"kind":"Field","name":{"kind":"Name","value":"last_visit"}}]}}]}}]} as unknown as DocumentNode<UpdateUserRevisitCountMutation, UpdateUserRevisitCountMutationVariables>;
 export const InsertLegendPresetDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertLegendPreset"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"object"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"legends_preset_insert_input"}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"preset"},"name":{"kind":"Name","value":"insert_legends_preset_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"object"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"elementType"}},{"kind":"Field","name":{"kind":"Name","value":"style"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}}]}}]} as unknown as DocumentNode<InsertLegendPresetMutation, InsertLegendPresetMutationVariables>;
 export const InsertBulkLegendPresetsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertBulkLegendPresets"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objects"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"legends_preset_insert_input"}}}},"defaultValue":{"kind":"ObjectValue","fields":[]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"presets"},"name":{"kind":"Name","value":"insert_legends_preset"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"objects"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objects"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"returning"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"elementType"}},{"kind":"Field","name":{"kind":"Name","value":"style"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}}]}}]}}]} as unknown as DocumentNode<InsertBulkLegendPresetsMutation, InsertBulkLegendPresetsMutationVariables>;
@@ -1036,9 +1505,14 @@ export const UpsertMetaValueDocument = {"kind":"Document","definitions":[{"kind"
 export const InsertBulkMetaValuesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertBulkMetaValues"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objects"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"meta_propertyValue_insert_input"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"values"},"name":{"kind":"Name","value":"insert_meta_propertyValue"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"objects"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objects"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<InsertBulkMetaValuesMutation, InsertBulkMetaValuesMutationVariables>;
 export const DeleteMetaValueDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteMetaValue"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_meta_propertyValue_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]} as unknown as DocumentNode<DeleteMetaValueMutation, DeleteMetaValueMutationVariables>;
 export const DeleteMetaValueByCellDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteMetaValueByCell"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"propertyId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objectId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_meta_propertyValue"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"propertyId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"propertyId"}}}]}},{"kind":"ObjectField","name":{"kind":"Name","value":"objectId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objectId"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<DeleteMetaValueByCellMutation, DeleteMetaValueByCellMutationVariables>;
+export const SaveClassificationDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"saveClassification"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"rule"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"legends_classification_insert_input"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"classes"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"legends_classificationClass_insert_input"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"rule"},"name":{"kind":"Name","value":"insert_legends_classification_one"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object"},"value":{"kind":"Variable","name":{"kind":"Name","value":"rule"}}},{"kind":"Argument","name":{"kind":"Name","value":"on_conflict"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"constraint"},"value":{"kind":"EnumValue","value":"classification_pkey"}},{"kind":"ObjectField","name":{"kind":"Name","value":"update_columns"},"value":{"kind":"ListValue","values":[{"kind":"EnumValue","value":"propertyId"},{"kind":"EnumValue","value":"kind"},{"kind":"EnumValue","value":"styleKey"},{"kind":"EnumValue","value":"fallbackValue"},{"kind":"EnumValue","value":"datasetId"},{"kind":"EnumValue","value":"position"},{"kind":"EnumValue","value":"updatedAt"},{"kind":"EnumValue","value":"updatedBy"}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"cleared"},"name":{"kind":"Name","value":"delete_legends_classificationClass"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"classificationId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"classes"},"name":{"kind":"Name","value":"insert_legends_classificationClass"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"objects"},"value":{"kind":"Variable","name":{"kind":"Name","value":"classes"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<SaveClassificationMutation, SaveClassificationMutationVariables>;
+export const ReorderClassificationsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"reorderClassifications"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"updates"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"legends_classification_updates"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"update_legends_classification_many"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"updates"},"value":{"kind":"Variable","name":{"kind":"Name","value":"updates"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<ReorderClassificationsMutation, ReorderClassificationsMutationVariables>;
+export const DeleteClassificationDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteClassification"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_legends_classification_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]} as unknown as DocumentNode<DeleteClassificationMutation, DeleteClassificationMutationVariables>;
+export const InsertBulkClassificationsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"insertBulkClassifications"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objects"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"legends_classification_insert_input"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"insert_legends_classification"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"objects"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objects"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"affected_rows"}}]}}]}}]} as unknown as DocumentNode<InsertBulkClassificationsMutation, InsertBulkClassificationsMutationVariables>;
 export const GetComponentTypesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getComponentTypes"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"componentTypes"},"name":{"kind":"Name","value":"components_componentType"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"label"}},{"kind":"Field","name":{"kind":"Name","value":"metadata"}},{"kind":"Field","name":{"kind":"Name","value":"logo"}},{"kind":"Field","name":{"kind":"Name","value":"width"}},{"kind":"Field","name":{"kind":"Name","value":"height"}},{"kind":"Field","name":{"kind":"Name","value":"fill"}},{"kind":"Field","name":{"kind":"Name","value":"textColor"}}]}}]}}]} as unknown as DocumentNode<GetComponentTypesQuery, GetComponentTypesQueryVariables>;
-export const GetComponentsForBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getComponentsForBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"base"},"name":{"kind":"Name","value":"bases_base_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"isPublic"}},{"kind":"Field","name":{"kind":"Name","value":"mapAnchorLng"}},{"kind":"Field","name":{"kind":"Name","value":"mapAnchorLat"}},{"kind":"Field","name":{"kind":"Name","value":"mapAnchorZoom"}},{"kind":"Field","name":{"kind":"Name","value":"landingLng"}},{"kind":"Field","name":{"kind":"Name","value":"landingLat"}},{"kind":"Field","name":{"kind":"Name","value":"landingZoom"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"legendPresets"},"name":{"kind":"Name","value":"legends_preset"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}},{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"elementType"}},{"kind":"Field","name":{"kind":"Name","value":"style"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"metaProperties"},"name":{"kind":"Name","value":"meta_property"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}},{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"components"},"name":{"kind":"Name","value":"components_component"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}},{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"componentType"}},{"kind":"Field","name":{"kind":"Name","value":"legendPresetId"}},{"kind":"Field","name":{"kind":"Name","value":"zoomResistant"}},{"kind":"Field","name":{"kind":"Name","value":"children"}},{"kind":"Field","name":{"kind":"Name","value":"metadata"}},{"kind":"Field","name":{"kind":"Name","value":"x"}},{"kind":"Field","name":{"kind":"Name","value":"x1"}},{"kind":"Field","name":{"kind":"Name","value":"x2"}},{"kind":"Field","name":{"kind":"Name","value":"y"}},{"kind":"Field","name":{"kind":"Name","value":"y1"}},{"kind":"Field","name":{"kind":"Name","value":"y2"}},{"kind":"Field","name":{"kind":"Name","value":"fill"}},{"kind":"Field","name":{"kind":"Name","value":"width"}},{"kind":"Field","name":{"kind":"Name","value":"height"}},{"kind":"Field","name":{"kind":"Name","value":"stroke"}},{"kind":"Field","name":{"kind":"Name","value":"linewidth"}},{"kind":"Field","name":{"kind":"Name","value":"strokeType"}},{"kind":"Field","name":{"kind":"Name","value":"fillType"}},{"kind":"Field","name":{"kind":"Name","value":"textColor"}},{"kind":"Field","name":{"kind":"Name","value":"opacity"}},{"kind":"Field","name":{"kind":"Name","value":"position"}}]}}]}}]} as unknown as DocumentNode<GetComponentsForBaseQuery, GetComponentsForBaseQueryVariables>;
+export const GetComponentsForBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getComponentsForBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"base"},"name":{"kind":"Name","value":"bases_base_by_pk"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}},{"kind":"Field","name":{"kind":"Name","value":"access"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"subjectType"}},{"kind":"Field","name":{"kind":"Name","value":"subjectId"}},{"kind":"Field","name":{"kind":"Name","value":"role"}}]}},{"kind":"Field","name":{"kind":"Name","value":"mapAnchorLng"}},{"kind":"Field","name":{"kind":"Name","value":"mapAnchorLat"}},{"kind":"Field","name":{"kind":"Name","value":"mapAnchorZoom"}},{"kind":"Field","name":{"kind":"Name","value":"landingLng"}},{"kind":"Field","name":{"kind":"Name","value":"landingLat"}},{"kind":"Field","name":{"kind":"Name","value":"landingZoom"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"legendPresets"},"name":{"kind":"Name","value":"legends_preset"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}},{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"elementType"}},{"kind":"Field","name":{"kind":"Name","value":"style"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"metaProperties"},"name":{"kind":"Name","value":"meta_property"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}},{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"classifications"},"name":{"kind":"Name","value":"legends_classification"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}},{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"propertyId"}},{"kind":"Field","name":{"kind":"Name","value":"elementType"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"styleKey"}},{"kind":"Field","name":{"kind":"Name","value":"fallbackValue"}},{"kind":"Field","name":{"kind":"Name","value":"datasetId"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}},{"kind":"Field","name":{"kind":"Name","value":"classes"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"styleValue"}},{"kind":"Field","name":{"kind":"Name","value":"position"}},{"kind":"Field","name":{"kind":"Name","value":"min"}},{"kind":"Field","name":{"kind":"Name","value":"max"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"label"}}]}}]}},{"kind":"Field","alias":{"kind":"Name","value":"components"},"name":{"kind":"Name","value":"components_component"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}},{"kind":"Argument","name":{"kind":"Name","value":"order_by"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"position"},"value":{"kind":"EnumValue","value":"asc"}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"componentType"}},{"kind":"Field","name":{"kind":"Name","value":"origin"}},{"kind":"Field","name":{"kind":"Name","value":"datasetId"}},{"kind":"Field","name":{"kind":"Name","value":"legendPresetId"}},{"kind":"Field","name":{"kind":"Name","value":"zoomResistant"}},{"kind":"Field","name":{"kind":"Name","value":"children"}},{"kind":"Field","name":{"kind":"Name","value":"metadata"}},{"kind":"Field","name":{"kind":"Name","value":"x"}},{"kind":"Field","name":{"kind":"Name","value":"x1"}},{"kind":"Field","name":{"kind":"Name","value":"x2"}},{"kind":"Field","name":{"kind":"Name","value":"y"}},{"kind":"Field","name":{"kind":"Name","value":"y1"}},{"kind":"Field","name":{"kind":"Name","value":"y2"}},{"kind":"Field","name":{"kind":"Name","value":"fill"}},{"kind":"Field","name":{"kind":"Name","value":"width"}},{"kind":"Field","name":{"kind":"Name","value":"height"}},{"kind":"Field","name":{"kind":"Name","value":"stroke"}},{"kind":"Field","name":{"kind":"Name","value":"linewidth"}},{"kind":"Field","name":{"kind":"Name","value":"strokeType"}},{"kind":"Field","name":{"kind":"Name","value":"fillType"}},{"kind":"Field","name":{"kind":"Name","value":"textColor"}},{"kind":"Field","name":{"kind":"Name","value":"opacity"}},{"kind":"Field","name":{"kind":"Name","value":"fillColor"}},{"kind":"Field","name":{"kind":"Name","value":"strokeOpacity"}},{"kind":"Field","name":{"kind":"Name","value":"borderColor"}},{"kind":"Field","name":{"kind":"Name","value":"borderWidth"}},{"kind":"Field","name":{"kind":"Name","value":"pointRadius"}},{"kind":"Field","name":{"kind":"Name","value":"icon"}},{"kind":"Field","name":{"kind":"Name","value":"iconSize"}},{"kind":"Field","name":{"kind":"Name","value":"position"}}]}}]}}]} as unknown as DocumentNode<GetComponentsForBaseQuery, GetComponentsForBaseQueryVariables>;
 export const GetBaseComponentCountDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getBaseComponentCount"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}},"defaultValue":{"kind":"StringValue","value":"","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"components"},"name":{"kind":"Name","value":"components_component_aggregate"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"aggregate"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"count"}}]}}]}}]}}]} as unknown as DocumentNode<GetBaseComponentCountQuery, GetBaseComponentCountQueryVariables>;
 export const GetMetaValuesForObjectDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getMetaValuesForObject"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objectId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"metaValues"},"name":{"kind":"Name","value":"meta_propertyValue"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}},{"kind":"ObjectField","name":{"kind":"Name","value":"objectId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objectId"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"propertyId"}},{"kind":"Field","name":{"kind":"Name","value":"objectId"}},{"kind":"Field","name":{"kind":"Name","value":"objectType"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}}]}}]} as unknown as DocumentNode<GetMetaValuesForObjectQuery, GetMetaValuesForObjectQueryVariables>;
 export const GetMetaValuesForObjectsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getMetaValuesForObjects"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objectIds"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"metaValues"},"name":{"kind":"Name","value":"meta_propertyValue"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}},{"kind":"ObjectField","name":{"kind":"Name","value":"objectId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_in"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objectIds"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"propertyId"}},{"kind":"Field","name":{"kind":"Name","value":"objectId"}},{"kind":"Field","name":{"kind":"Name","value":"objectType"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}}]}}]} as unknown as DocumentNode<GetMetaValuesForObjectsQuery, GetMetaValuesForObjectsQueryVariables>;
 export const GetMetaValuesForBaseDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getMetaValuesForBase"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"metaValues"},"name":{"kind":"Name","value":"meta_propertyValue"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"baseId"}},{"kind":"Field","name":{"kind":"Name","value":"propertyId"}},{"kind":"Field","name":{"kind":"Name","value":"objectId"}},{"kind":"Field","name":{"kind":"Name","value":"objectType"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"createdBy"}}]}}]}}]} as unknown as DocumentNode<GetMetaValuesForBaseQuery, GetMetaValuesForBaseQueryVariables>;
+export const GetMetaValuesForPropertiesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getMetaValuesForProperties"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"propertyIds"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"uuid"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","alias":{"kind":"Name","value":"metaValues"},"name":{"kind":"Name","value":"meta_propertyValue"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"where"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"baseId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_eq"},"value":{"kind":"Variable","name":{"kind":"Name","value":"baseId"}}}]}},{"kind":"ObjectField","name":{"kind":"Name","value":"propertyId"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"_in"},"value":{"kind":"Variable","name":{"kind":"Name","value":"propertyIds"}}}]}}]}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"propertyId"}},{"kind":"Field","name":{"kind":"Name","value":"objectId"}},{"kind":"Field","name":{"kind":"Name","value":"value"}}]}}]}}]} as unknown as DocumentNode<GetMetaValuesForPropertiesQuery, GetMetaValuesForPropertiesQueryVariables>;

@@ -22,6 +22,7 @@ import { createPendingImageNode } from '../utils/imagePendingNode'
 import type { PendingImageNode } from '../utils/imagePendingNode'
 import { prefetchElementModule } from '../elementModules'
 import type { ComponentRecord } from '../types/base'
+import { isImportableDataFile } from '../utils/importBase'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TwoLike = any
@@ -55,6 +56,8 @@ export interface ImageDropOptions {
         skipHistory?: boolean
     ) => void
     showCanvasNotice: (message: string) => void
+    // GeoJSON and canvas files dropped on the map go to the import flow.
+    onDataFiles?: (files: File[]) => void
 }
 
 export const IMAGE_SHARED_BASE_NOTICE =
@@ -205,11 +208,12 @@ export function useImageDrop(options: ImageDropOptions): void {
         const onDrop = (e: DragEvent): void => {
             if (!hasFiles(e)) return
             e.preventDefault()
-            insertFiles(
-                Array.from(e.dataTransfer?.files ?? []),
-                e.clientX,
-                e.clientY
-            )
+            const files = Array.from(e.dataTransfer?.files ?? [])
+            const data = files.filter(isImportableDataFile)
+            const onDataFiles = optionsRef.current.onDataFiles
+            if (data.length > 0 && onDataFiles) onDataFiles(data)
+            const rest = onDataFiles ? files.filter((f) => !data.includes(f)) : files
+            if (rest.length > 0) insertFiles(rest, e.clientX, e.clientY)
         }
 
         const onInsertRequest = (e: Event): void => {

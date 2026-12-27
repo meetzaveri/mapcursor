@@ -18,23 +18,15 @@ import {
     pollUntilElement,
 } from '../utils/canvasUtils'
 import { applyStrokeDashes } from '../utils/strokeDashes'
+import { repaintElement } from '../utils/elementPaint'
+import { ELEMENT_STYLE_KEYS, isElementStyleKey } from '../utils/elementStyle'
 import { lineHeightFor } from '../utils/textLayout'
+import { buildDiscVisual, getDisc } from '../factory/disc'
 import {
     buildCircleLabel,
-    circleLabelColorOf,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-    circleLabelOf,
+    circleLabelOptions,
     getCircleLabelNodes,
-} from '../factory/circleLabel'
-import {
-    buildPointVisual,
-    getPointCircle,
-    pointColorOf,
-    pointFontFamilyOf,
-    pointFontSizeOf,
-    pointLabelOf,
-} from '../factory/point'
+} from '../factory/discLabel'
 import {
     DRAFT_STORAGE_KEY,
     isStandaloneTextType,
@@ -152,6 +144,7 @@ export interface ComponentHistoryApi {
     bucketLogRef: MutableRefObject<HistoryEntry[]>
     recordToHistoryLog: (entry: HistoryEntry) => void
     recordBatchToHistoryLog: (entries: HistoryEntry[]) => void
+    commitBatch: (entries: HistoryEntry[]) => void
     undoLastAction: () => void
     redoLastAction: () => void
     clearHistory: (isPersisted: boolean, localDraftKey?: string) => void
@@ -165,7 +158,7 @@ function applyPropertyToTwoJSGroup(
 ): void {
     const shape =
         group.elementData?.componentType === 'point'
-            ? getPointCircle(group)
+            ? getDisc(group)
             : group.children?.[0]
     if (!shape) return
 
@@ -272,6 +265,7 @@ function applyPropertyToTwoJSGroup(
             if (isCircle) {
                 shape.opacity = value
                 group.opacity = 1
+                meta.opacity = value
                 break
             }
             if (meta?.componentType === 'area') {
@@ -283,6 +277,7 @@ function applyPropertyToTwoJSGroup(
             }
             group.opacity = value
             shape.opacity = 1
+            if (meta?.componentType === 'point') meta.opacity = value
             if (textNodes.length > 0) {
                 textNodes.forEach((n: ShapeLike) => (n.opacity = 1))
             }
@@ -341,6 +336,7 @@ function applyPropertyToTwoJSGroup(
             break
         }
         default:
+            if (meta && isElementStyleKey(name)) meta[name] = value
             break
     }
 }
@@ -512,12 +508,7 @@ export function useComponentHistory({
                         : (replaceProperties(elementData, m).metadata ??
                           elementData.metadata)
             }
-            buildPointVisual(two, group, {
-                color: pointColorOf(elementData),
-                label: pointLabelOf(elementData),
-                fontFamily: pointFontFamilyOf(elementData),
-                fontSize: pointFontSizeOf(elementData),
-            })
+            buildDiscVisual(two, group, elementData)
             two.update()
             return
         }
@@ -538,14 +529,7 @@ export function useComponentHistory({
                     elementData.textColor = record.textColor
                 }
             }
-            buildCircleLabel(two, group, {
-                text: circleLabelOf(elementData),
-                fontFamily: circleLabelFontFamilyOf(elementData),
-                fontSize: circleLabelFontSizeOf(elementData),
-                color: circleLabelColorOf(elementData),
-                width:
-                    elementData?.width ?? group.children?.[0]?.width ?? 100,
-            })
+            buildCircleLabel(two, group, circleLabelOptions(elementData))
             two.update()
             return
         }
@@ -587,13 +571,7 @@ export function useComponentHistory({
         if (props.width === undefined && props.height === undefined) return
         if (props.metadata) return
         const record = group.elementData
-        buildCircleLabel(two, group, {
-            text: circleLabelOf(record),
-            fontFamily: circleLabelFontFamilyOf(record),
-            fontSize: circleLabelFontSizeOf(record),
-            color: circleLabelColorOf(record),
-            width: record?.width ?? group.children?.[0]?.width ?? 100,
-        })
+        buildCircleLabel(two, group, circleLabelOptions(record))
         two.update()
     }
 
@@ -669,6 +647,7 @@ export function useComponentHistory({
                 )
             }
 
+            repaintElement(two, group)
             two?.update()
 
             if (props.width !== undefined || props.height !== undefined) {
@@ -702,7 +681,9 @@ export function useComponentHistory({
         if (
             props.linewidth !== undefined ||
             props.strokeType !== undefined ||
-            props.fillType !== undefined
+            props.fillType !== undefined ||
+            props.opacity !== undefined ||
+            ELEMENT_STYLE_KEYS.some((key) => props[key] !== undefined)
         ) {
             setToolbarRefreshKey?.((k) => k + 1)
         }
@@ -721,6 +702,12 @@ export function useComponentHistory({
     ): void => {
         const two = twoJSInstanceRef.current
         const updatedStore = { ...stateRefForComponentStore.current }
+        // Meta ops run after the objects exist and before they go away.
+        const metaOps = entries.flatMap((e) => (e.action === 'META' ? e.ops : []))
+        const runMeta = (): void => {
+            if (metaOps.length > 0) void applyMetaHistoryRef?.current?.(metaOps, direction)
+        }
+        if (direction === 'undo') runMeta()
 
         entries.forEach((e) => {
             const isInsert =
@@ -861,6 +848,17 @@ export function useComponentHistory({
                         reapplyTextFromMeta(sceneGroup, propsToApply.metadata)
                     }
                     rewrapCircleAfterResize(sceneGroup, propsToApply)
+                    repaintElement(two, sceneGroup)
+                    if (
+                        propsToApply.metadata &&
+                        VERTEX_PATH_TYPES.has(sceneGroup.elementData?.componentType)
+                    ) {
+                        window.dispatchEvent(
+                            new CustomEvent(VERTEX_PATH_REVERTED_EVENT, {
+                                detail: { id: e.id, metadata: propsToApply.metadata },
+                            })
+                        )
+                    }
                     if (
                         propsToApply.width !== undefined ||
                         propsToApply.height !== undefined
@@ -893,6 +891,7 @@ export function useComponentHistory({
                                     )
                                 }
                             )
+                            repaintElement(two, coreObj)
                         }
                         groupChildren.forEach((c: ShapeLike) => {
                             if (c?.id === e.id) {
@@ -918,6 +917,7 @@ export function useComponentHistory({
 
         stateRefForComponentStore.current = updatedStore
         setComponentStore(updatedStore)
+        if (direction === 'redo') runMeta()
         requestAnimationFrame(() => two?.update())
     }
 
@@ -937,6 +937,14 @@ export function useComponentHistory({
         ]
         writeHistory(updatedLog)
         writeBucket([])
+    }
+
+    // Applies a batch forward through the same path redo takes, then records
+    // it as one undo step: the forward edit and its redo cannot diverge.
+    const commitBatch = (entries: HistoryEntry[]): void => {
+        if (entries.length === 0) return
+        applyBatch(entries, 'redo')
+        recordBatchToHistoryLog(entries)
     }
 
     const captureNextState = (entry: HistoryEntry): HistoryEntry => {
@@ -1063,6 +1071,7 @@ export function useComponentHistory({
         bucketLogRef,
         recordToHistoryLog,
         recordBatchToHistoryLog,
+        commitBatch,
         undoLastAction,
         redoLastAction,
         clearHistory,

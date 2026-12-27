@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react'
 import Modal from '../common/modal'
 import Button from '../common/button'
+import GeoJsonImportBody from './GeoJsonImportBody'
+import type { GeoJsonSummary } from '../../utils/geojson/summarizeGeoJson'
 
 interface ImportBaseModalProps {
     open: boolean
@@ -11,6 +13,8 @@ interface ImportBaseModalProps {
     excludedImages?: number
     onOpenAsNew?: () => void
     onMerge?: () => void
+    geoJson?: GeoJsonSummary | null
+    onAddGeoJson?: () => void
 }
 
 export default function ImportBaseModal({
@@ -22,6 +26,8 @@ export default function ImportBaseModal({
     excludedImages = 0,
     onOpenAsNew,
     onMerge,
+    geoJson,
+    onAddGeoJson,
 }: ImportBaseModalProps): ReactElement {
     const valid = total - skipped - excludedImages
 
@@ -31,7 +37,7 @@ export default function ImportBaseModal({
                 {error ? (
                     <>
                         <h2 className="text-lg font-semibold mb-2">
-                            Couldn’t import canvas
+                            Couldn’t import data
                         </h2>
                         <p className="text-sm text-neutrals-n700 mb-4">
                             {error}
@@ -45,10 +51,16 @@ export default function ImportBaseModal({
                             />
                         </div>
                     </>
+                ) : geoJson ? (
+                    <GeoJsonImportBody
+                        summary={geoJson}
+                        onAdd={onAddGeoJson}
+                        onCancel={onClose}
+                    />
                 ) : (
                     <>
                         <h2 className="text-lg font-semibold mb-2">
-                            Import canvas
+                            Import data
                         </h2>
                         <p className="text-sm text-neutrals-n700 mb-1">
                             Found {valid} element{valid === 1 ? '' : 's'} in

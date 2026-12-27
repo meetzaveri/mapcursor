@@ -21,6 +21,18 @@ describe('validateMetaValue', () => {
         }
     })
 
+    it('number: accepts decimals and whole numbers, typed or as form text', () => {
+        expect(validateMetaValue('number', 812.5)).toEqual(ok(812.5))
+        expect(validateMetaValue('number', ' -0.25 ')).toEqual(ok(-0.25))
+        expect(validateMetaValue('number', '400')).toEqual(ok(400))
+    })
+
+    it('number: rejects text, blanks and non-finite values', () => {
+        for (const bad of ['abc', '', '   ', null, Number.NaN, Infinity, '1,5']) {
+            expect(validateMetaValue('number', bad).ok).toBe(false)
+        }
+    })
+
     it('text: keeps the text as typed, rejects blank and over-long', () => {
         expect(validateMetaValue('text', ' Open 9–5 ')).toEqual(ok(' Open 9–5 '))
         expect(validateMetaValue('text', '   ').ok).toBe(false)
@@ -106,6 +118,9 @@ describe('convertMetaValue (type change)', () => {
     it('to Number / Email / Date: only text that already fits', () => {
         expect(convertMetaValue('text', 'integer', ' 7 ')).toEqual({ value: 7 })
         expect(convertMetaValue('text', 'integer', '9–5')).toBeNull()
+        expect(convertMetaValue('number', 'integer', 812.5)).toBeNull()
+        expect(convertMetaValue('integer', 'number', 42)).toEqual({ value: 42 })
+        expect(convertMetaValue('text', 'number', ' 3.14 ')).toEqual({ value: 3.14 })
         expect(convertMetaValue('date', 'integer', '2026-11-01')).toBeNull()
         expect(convertMetaValue('text', 'email', 'x@y.org')).toEqual({ value: 'x@y.org' })
         expect(convertMetaValue('text', 'email', 'hello')).toBeNull()

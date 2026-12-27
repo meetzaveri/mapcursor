@@ -93,7 +93,7 @@ test.describe('the map circle', () => {
         expect(rec.fill.toLowerCase()).toBe('#a32d2d')
     })
 
-    test('has no opacity control, and dims the disc, never the label', async ({
+    test('its opacity dims the disc, never the label', async ({
         page,
     }) => {
         await openMapBase(page)
@@ -107,7 +107,7 @@ test.describe('the map circle', () => {
         await page.waitForSelector('#floating-toolbar [data-section="fill"]')
         await expect(
             page.locator('#floating-toolbar #slider-main')
-        ).toHaveCount(0)
+        ).toHaveCount(1)
 
         const rec = await lastRecord(page)
         expect(rec.paintedShapeOpacity).toBeCloseTo(0.5, 2)

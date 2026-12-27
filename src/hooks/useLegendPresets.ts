@@ -87,8 +87,7 @@ export function writeLegendPresetsLocal(
 function writeLocal(baseId: string, presets: LegendPreset[]): void {
     try {
         localStorage.setItem(keyFor(baseId), JSON.stringify(presets))
-    } catch (_) {
-    }
+    } catch (_) {}
 }
 
 export function useLegendPresets({
@@ -164,7 +163,10 @@ export function useLegendPresets({
     )
 
     const updatePreset = useCallback(
-        (id: string, patch: Partial<LegendPresetInput>): LegendPreset | null => {
+        (
+            id: string,
+            patch: Partial<LegendPresetInput>
+        ): LegendPreset | null => {
             const current = legendPresetsRef.current.find((p) => p.id === id)
             if (!current) return null
             const next: LegendPreset = {

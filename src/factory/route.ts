@@ -1,7 +1,13 @@
 import Main from './main'
 import Two from 'two.js'
 import { strokeTypeToDashes } from '../utils/misc'
-import { geometryPositions, readGeometry } from '../utils/geometry'
+import {
+    geometryPositions,
+    geometryRings,
+    isMultiRing,
+    readGeometry,
+} from '../utils/geometry'
+import { makeRingPath } from './ringPath'
 import type { ComponentMetadata } from '../types/base'
 
 export interface RouteProperties {
@@ -20,16 +26,23 @@ export default class RouteFactory extends Main<RouteProperties> {
 
     createElement(): { group: ShapeLike; path: ShapeLike } {
         const two = this.two
-        const prevX = this.x
-        const prevY = this.y
+        // Anchors must be relative to the same (truncated) origin the group
+        // is translated to, or a float origin shifts the whole shape.
+        const prevX = parseInt(String(this.x))
+        const prevY = parseInt(String(this.y))
         const { stroke, linewidth, strokeType } = this.properties
 
-        const positions = geometryPositions(readGeometry(this.properties))
-        const anchors = positions.map(
-            ([x, y]) => new (Two as ShapeLike).Anchor(x - prevX, y - prevY)
-        )
-
-        const path = new (Two as ShapeLike).Path(anchors, false, false)
+        const geometry = readGeometry(this.properties)
+        const path = isMultiRing(geometry)
+            ? makeRingPath(geometryRings(geometry), prevX, prevY, false)
+            : new (Two as ShapeLike).Path(
+                  geometryPositions(geometry).map(
+                      ([x, y]) =>
+                          new (Two as ShapeLike).Anchor(x - prevX, y - prevY)
+                  ),
+                  false,
+                  false
+              )
         path.noFill()
         path.stroke = stroke || '#3B82F6'
         path.linewidth = linewidth ? linewidth : 2.5
@@ -39,8 +52,8 @@ export default class RouteFactory extends Main<RouteProperties> {
 
         this.path = path
         const group = two.makeGroup(path)
-        group.translation.x = parseInt(String(prevX))
-        group.translation.y = parseInt(String(prevY))
+        group.translation.x = prevX
+        group.translation.y = prevY
         this.group = group
         return { group: this.group, path }
     }

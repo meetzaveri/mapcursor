@@ -39,6 +39,12 @@ const HomePage: React.FC = () => {
                     >
                         Use cases
                     </Link>
+                    <Link
+                        to={routes.docs}
+                        className="hidden tablet:inline text-sm font-medium text-ink-mid hover:text-ink no-underline"
+                    >
+                        Docs
+                    </Link>
                     <Button
                         intent="primary"
                         size="medium"

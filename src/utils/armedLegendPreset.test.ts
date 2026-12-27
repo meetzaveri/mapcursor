@@ -27,6 +27,10 @@ describe('armedPresetPatch', () => {
         expect(armedPresetPatch('circle')).toEqual({
             fill: '#A32D2D',
             stroke: '#A32D2D',
+            borderColor: null,
+            borderWidth: null,
+            icon: null,
+            iconSize: null,
             legendPresetId: 'p1',
         })
     })

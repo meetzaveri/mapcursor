@@ -80,8 +80,8 @@ const MobileSideActions = ({
                     {active && (
                         <button
                             type="button"
-                            aria-label="Legend"
-                            title="Legend"
+                            aria-label="Data-driven styling"
+                            title="Data-driven styling"
                             onClick={(): void => setShowLegend(true)}
                             className={`w-10 h-10 rounded-lg flex items-center justify-center
                                 bg-card-bg text-accent-dark border border-accent/30 ${CHROME_ENTER}`}

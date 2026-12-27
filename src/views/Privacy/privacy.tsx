@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react'
 import PageNav from '../../components/common/pageNav'
 
-const LAST_UPDATED = 'November 8, 2026'
+const LAST_UPDATED = 'December 27, 2026'
 
 const Section: React.FC<{ title: string; children: ReactNode }> = ({
     title,
@@ -45,7 +45,7 @@ const PrivacyPage: React.FC = () => {
                         name, and it is stored in your own browser. Whatever you
                         draw stays in your browser until you choose to share a
                         canvas. Once you share it, anyone with the link can view
-                        it.
+                        it, or edit it if you allow that.
                     </p>
                     <p className="text-xs tablet-landscape:text-sm text-ink-mid leading-relaxed mt-2">
                         One thing to note about maps. Every canvas is drawn on a
@@ -99,7 +99,9 @@ const PrivacyPage: React.FC = () => {
                         <strong>Shared canvases.</strong> When you share a
                         canvas, we ask you to confirm first. After you confirm,
                         we upload that canvas and its contents to the cloud.
-                        Anyone with the link can then view it. So avoid putting
+                        Anyone with the link can then view it, or edit it if you
+                        choose that. You can stop sharing at any time from the
+                        share button on that canvas. So avoid putting
                         confidential or sensitive information on a canvas you
                         plan to share. Nothing leaves your browser until you opt
                         in. Images are not included in shared canvases. They
@@ -277,10 +279,14 @@ const PrivacyPage: React.FC = () => {
                         We also record a few named events so we can see where
                         people get stuck: that the start-location prompt was
                         shown and how it was answered, which drawing tool was
-                        picked, that a first element was drawn, and that a
-                        canvas was shared or opened. These carry the name of a
-                        tool and a count of elements — never what you drew,
-                        typed, or searched for, and never where your map is.
+                        picked, that a first element was drawn, that a canvas
+                        was shared or opened, and that the GeoJSON editor was
+                        opened, clicked into or edited, and whether the edit
+                        worked. These carry only basic details, such as the name
+                        of a tool, a count of elements, whether an edit was
+                        typed or pasted, the general kind of error, and the app
+                        version. They never carry what you drew, typed, pasted
+                        or searched for, and never where your map is.
                     </p>
                 </Section>
 

@@ -13,8 +13,10 @@ import type {
     CreateBaseMutationVariables,
     DeleteComponentsMutation,
     DeleteComponentsMutationVariables,
-    UpdateBaseVisibilityMutation,
-    UpdateBaseVisibilityMutationVariables,
+    SetPublicAccessMutation,
+    SetPublicAccessMutationVariables,
+    StopSharingBaseMutation,
+    StopSharingBaseMutationVariables,
     SharePersistedBaseMutation,
     SharePersistedBaseMutationVariables,
     UpdateUserRevisitCountMutation,
@@ -45,6 +47,14 @@ import type {
     DeleteMetaValueMutationVariables,
     DeleteMetaValueByCellMutation,
     DeleteMetaValueByCellMutationVariables,
+    SaveClassificationMutation,
+    SaveClassificationMutationVariables,
+    ReorderClassificationsMutation,
+    ReorderClassificationsMutationVariables,
+    DeleteClassificationMutation,
+    DeleteClassificationMutationVariables,
+    InsertBulkClassificationsMutation,
+    InsertBulkClassificationsMutationVariables,
 } from '../generated'
 
 export const UPDATE_COMPONENT_INFO: TypedDocumentNode<
@@ -130,17 +140,25 @@ export const DELETE_BULK_COMPONENTS: TypedDocumentNode<
     }
 `
 
-export const UPDATE_BASE_VISIBILITY: TypedDocumentNode<
-    UpdateBaseVisibilityMutation,
-    UpdateBaseVisibilityMutationVariables
+export const SET_PUBLIC_ACCESS: TypedDocumentNode<
+    SetPublicAccessMutation,
+    SetPublicAccessMutationVariables
 > = gql`
-    mutation updateBaseVisibility($id: uuid = "") {
-        update_bases_base_by_pk(
-            pk_columns: { id: $id }
-            _set: { isPublic: true }
+    mutation setPublicAccess($baseId: uuid!, $role: String!) {
+        access: insert_bases_access_one(
+            object: {
+                baseId: $baseId
+                subjectType: "public"
+                subjectId: "*"
+                role: $role
+            }
+            on_conflict: {
+                constraint: access_base_subject_key
+                update_columns: [role]
+            }
         ) {
             id
-            isPublic
+            role
         }
     }
 `
@@ -151,6 +169,7 @@ export const SHARE_PERSISTED_BASE: TypedDocumentNode<
 > = gql`
     mutation sharePersistedBase(
         $id: uuid!
+        $role: String!
         $landingLng: float8
         $landingLat: float8
         $landingZoom: float8
@@ -158,14 +177,43 @@ export const SHARE_PERSISTED_BASE: TypedDocumentNode<
         base: update_bases_base_by_pk(
             pk_columns: { id: $id }
             _set: {
-                isPublic: true
                 landingLng: $landingLng
                 landingLat: $landingLat
                 landingZoom: $landingZoom
             }
         ) {
             id
-            isPublic
+        }
+        access: insert_bases_access_one(
+            object: {
+                baseId: $id
+                subjectType: "public"
+                subjectId: "*"
+                role: $role
+            }
+            on_conflict: {
+                constraint: access_base_subject_key
+                update_columns: [role]
+            }
+        ) {
+            id
+            role
+        }
+    }
+`
+
+export const STOP_SHARING_BASE: TypedDocumentNode<
+    StopSharingBaseMutation,
+    StopSharingBaseMutationVariables
+> = gql`
+    mutation stopSharingBase($baseId: uuid!) {
+        access: delete_bases_access(
+            where: {
+                baseId: { _eq: $baseId }
+                subjectType: { _eq: "public" }
+            }
+        ) {
+            affected_rows
         }
     }
 `
@@ -382,6 +430,82 @@ export const DELETE_META_VALUE_BY_CELL: TypedDocumentNode<
                 objectId: { _eq: $objectId }
             }
         ) {
+            affected_rows
+        }
+    }
+`
+
+// One request, one transaction: upsert the rule, then replace its classes.
+export const SAVE_CLASSIFICATION: TypedDocumentNode<
+    SaveClassificationMutation,
+    SaveClassificationMutationVariables
+> = gql`
+    mutation saveClassification(
+        $id: uuid!
+        $rule: legends_classification_insert_input!
+        $classes: [legends_classificationClass_insert_input!]!
+    ) {
+        rule: insert_legends_classification_one(
+            object: $rule
+            on_conflict: {
+                constraint: classification_pkey
+                update_columns: [
+                    propertyId
+                    kind
+                    styleKey
+                    fallbackValue
+                    datasetId
+                    position
+                    updatedAt
+                    updatedBy
+                ]
+            }
+        ) {
+            id
+        }
+        cleared: delete_legends_classificationClass(
+            where: { classificationId: { _eq: $id } }
+        ) {
+            affected_rows
+        }
+        classes: insert_legends_classificationClass(objects: $classes) {
+            affected_rows
+        }
+    }
+`
+
+export const REORDER_CLASSIFICATIONS: TypedDocumentNode<
+    ReorderClassificationsMutation,
+    ReorderClassificationsMutationVariables
+> = gql`
+    mutation reorderClassifications(
+        $updates: [legends_classification_updates!]!
+    ) {
+        update_legends_classification_many(updates: $updates) {
+            affected_rows
+        }
+    }
+`
+
+export const DELETE_CLASSIFICATION: TypedDocumentNode<
+    DeleteClassificationMutation,
+    DeleteClassificationMutationVariables
+> = gql`
+    mutation deleteClassification($id: uuid!) {
+        delete_legends_classification_by_pk(id: $id) {
+            id
+        }
+    }
+`
+
+export const INSERT_BULK_CLASSIFICATIONS: TypedDocumentNode<
+    InsertBulkClassificationsMutation,
+    InsertBulkClassificationsMutationVariables
+> = gql`
+    mutation insertBulkClassifications(
+        $objects: [legends_classification_insert_input!]!
+    ) {
+        insert_legends_classification(objects: $objects) {
             affected_rows
         }
     }

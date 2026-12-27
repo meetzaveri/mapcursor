@@ -28,13 +28,17 @@ export const SectionLabel = ({
 export const StrokeWidthRow = ({
     value,
     onChange,
+    title = 'Stroke Width',
+    id = 'stroke-width-section',
 }: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     value: any
     onChange: (v: number) => void
+    title?: string
+    id?: string
 }): ReactElement => (
-    <div id="stroke-width-section" className="pt-2 px-2">
-        <SectionLabel>Stroke Width</SectionLabel>
+    <div id={id} className="pt-2 px-2">
+        <SectionLabel>{title}</SectionLabel>
         <div className="flex justify-between">
             {STROKE_WIDTHS.map(({ value: w, inner }) => {
                 const isSelected = value === w

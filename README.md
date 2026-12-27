@@ -45,6 +45,10 @@ Around those tools:
   to any feature, and the legend explains your map for you. Restyle the preset
   and every feature using it updates.
 - **Custom properties** on any feature, defined once per map.
+- **GeoJSON in and out.** Import a file from the menu or drop it on the map: its
+  features become points, routes and areas you can edit, and their properties
+  and basic colours come along. Export writes your points, routes, areas and
+  radius circles back out as GeoJSON. Pencil, text and images aren't included.
 - **Export** the view as PNG (basemap included), a selection as SVG, or the
   whole map as JSON you can import later.
 - **Share** a link when you're ready. Until then, everything stays in your
@@ -57,8 +61,8 @@ and [a road trip with photos](https://mapcursor.com/use-cases/road-trip).
 ### What it isn't
 
 Mapcursor is not an analysis tool. There's no geoprocessing, no projection to
-choose (it's Web Mercator) and no shapefile or GeoJSON import yet. If you
-need those, QGIS is what you want. Mapcursor is for the step before or after
+choose (it's Web Mercator) and no shapefile import yet. If you need those, QGIS
+is what you want. Mapcursor is for the step before or after
 it: the quick sketch, the slide, the "here's what I mean" message.
 
 ## What's open sourced and what's not ?

@@ -2,7 +2,6 @@ import type { MapAnchor } from './types'
 
 export interface ServerBaseRow {
     id?: string | null
-    isPublic?: boolean | null
     mapAnchorLng?: unknown
     mapAnchorLat?: unknown
     mapAnchorZoom?: unknown

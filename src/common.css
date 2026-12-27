@@ -48,6 +48,23 @@
     cursor: grabbing !important;
 }
 
+.view-only {
+    cursor: grab !important;
+}
+.view-only.panning {
+    cursor: grabbing !important;
+}
+.view-only svg * {
+    pointer-events: none !important;
+}
+/* A viewer gets the outline of the picked shape, not its vertex handles. */
+.view-only [data-vertex-owner] > :not(.mc-selection-outline) {
+    display: none;
+}
+.view-only .is-inspected {
+    filter: drop-shadow(0 0 2px rgb(var(--color-ink)));
+}
+
 .rounded-50-percent {
     border-radius: 50%;
 }

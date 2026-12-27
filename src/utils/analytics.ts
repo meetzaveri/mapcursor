@@ -11,6 +11,11 @@ export type AnalyticsEvent =
     | 'share_failed'
     | 'place_added_as_point'
     | 'place_added_as_area'
+    | 'geojson_editor_opened'
+    | 'geojson_editor_focused'
+    | 'geojson_edited'
+    | 'geojson_applied'
+    | 'geojson_apply_failed'
 
 export type AnalyticsPayload = Record<string, string | number | boolean>
 

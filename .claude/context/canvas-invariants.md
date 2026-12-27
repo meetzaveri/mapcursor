@@ -29,6 +29,22 @@ Asserted by `map-circle.spec.js` ("rings its resize handles in the shared handle
 indigo") and `geo-move-paste-select.spec.js`, which imports
 `SELECTION_HANDLE_FILL` rather than hardcoding it.
 
+**Vertex dots and the selection outline live in their own layer on top of the scene**
+(`vertexHandleLayer.ts`), only while their shape is selected. Every dot costs a
+DOM write per zoom tick, so only dots that do not overlap and are near the
+viewport exist; the set is recomputed when the zoom crosses a step or the camera
+settles, never per tick. Not every vertex has a dot, so never read vertices from
+the DOM. The layer mirrors the shape's transform attribute to keep up with the
+move-drag fast path. The transparent hit band (`vertexHitBand.ts`) stays in the
+shape's group and is always there. Multi-part
+shapes and holes use the same handles: read their anchors with
+`positionAnchors` (it skips the Z anchors) and write back with
+`replacePositions`, which keeps the geometry type, parts and holes.
+
+**A `zoomChanged` listener must call `scheduleRender(two)`, never
+`two.update()`.** Each element has its own listener, so a direct update renders
+the whole scene once per element per wheel event.
+
 ## Camera input model
 
 The map is the only substrate, so there is one input idiom and it is the one
@@ -63,6 +79,19 @@ several zoom levels in a frame.
 event or a real camera drag. Every other zoom test reaches in through
 `window.__mcZui` plus a synthetic `zoomChanged`, and would pass no matter what
 the input handlers did.
+
+## The world repeats, the ink doesn't
+
+MapLibre draws endless copies of the world side by side, but a shape has one x on
+the Two.js surface, so only one copy has it. `wrapCamera` (`newCanvas.tsx`, rule
+in `canvas/worldWrap.ts`) moves the **camera** by whole world widths to reach that
+copy. The ink is never rewritten.
+
+- It never shifts while ink is on screen, so a shift can't be seen.
+- It runs on every pan and zoom. Skip it for any gesture that keeps surface
+  coordinates between events, as `geoDrawType` and a wheel with a button held do.
+- `lngLatToSurface` always answers for the -180..180 copy, which may not be the
+  one on screen. Anything drawn from a longitude adds `nearestCopyOffset`.
 
 ## Geometry is the source of truth
 

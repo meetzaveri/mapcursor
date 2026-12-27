@@ -90,30 +90,38 @@ export const GQL_MOCK_RESPONSES = {
             returning: [],
         },
     },
-    updateBaseVisibility: {
-        update_bases_base_by_pk: {
-            id: '99999999-9999-9999-9999-999999999999',
-            isPublic: true,
-        },
+    setPublicAccess: {
+        access: { id: '88888888-8888-8888-8888-888888888888', role: 'viewer' },
     },
+    stopSharingBase: { access: { affected_rows: 1 } },
     sharePersistedBase: {
-        base: {
-            id: '99999999-9999-9999-9999-999999999999',
-            isPublic: true,
-        },
+        base: { id: '99999999-9999-9999-9999-999999999999' },
+        access: { id: '88888888-8888-8888-8888-888888888888', role: 'viewer' },
     },
 }
 
 export function baseRow({
     id = '11111111-1111-1111-1111-111111111111',
-    isPublic = true,
+    createdBy = 'someone-else',
+    publicRole = 'editor',
     anchor = null,
     landing = null,
 } = {}) {
     return {
         __typename: 'bases_base',
         id,
-        isPublic,
+        createdBy,
+        access: publicRole
+            ? [
+                  {
+                      __typename: 'bases_access',
+                      id: '88888888-8888-8888-8888-888888888888',
+                      subjectType: 'public',
+                      subjectId: '*',
+                      role: publicRole,
+                  },
+              ]
+            : [],
         mapAnchorLng: anchor ? anchor.lngLat[0] : null,
         mapAnchorLat: anchor ? anchor.lngLat[1] : null,
         mapAnchorZoom: anchor ? anchor.zoom : null,
@@ -338,6 +346,30 @@ export async function drawArea(page, points) {
 
 export async function drawRoute(page, points) {
     return multiClickDraw(page, 'Route', points)
+}
+
+// Vertex handles only exist while a shape is selected, so read where the
+// vertices are from the shapes themselves.
+export async function vertexCentres(page, id = null) {
+    return page.evaluate((id) =>
+        Array.from(window.__mcTwo.scene.children)
+            .filter((c) =>
+                ['route', 'area'].includes(c.elementData?.componentType) &&
+                (!id || c.elementData.id === id)
+            )
+            .flatMap((group) => {
+                const path = group.children[0]
+                const ctm = document.getElementById(path.id).getScreenCTM()
+                const points = Array.from(path.vertices).filter(
+                    (v) => v.command !== 'Z'
+                )
+                return points.map((v) => {
+                    const p = new DOMPoint(v.x, v.y).matrixTransform(ctm)
+                    return { x: p.x, y: p.y }
+                })
+            }),
+        id
+    )
 }
 
 export async function clickPointerTool(page) {

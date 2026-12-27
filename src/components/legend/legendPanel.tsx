@@ -11,6 +11,8 @@ import { LEGEND_PANEL_MOVED_EVENT } from '../../constants/misc'
 import PresetPreview from './presetPreview'
 import LegendPresetWizard from './legendPresetWizard'
 import ApplyPresetButton from './applyPresetButton'
+import RuleList from './ruleList'
+import { GuideLink, SectionHeader, SectionHint } from './panelSection'
 import { LEGEND_TYPE_LABELS } from '../../types/legend'
 import type { LegendPreset } from '../../types/legend'
 import type { LegendPresetInput } from '../../hooks/useLegendPresets'
@@ -50,7 +52,13 @@ export function LegendList({
     onDelete,
     blockMismatches = false,
 }: LegendListProps): ReactElement {
-    const { selectedComponent, applyLegendPresetToSelection } = useBaseContext()
+    const {
+        selectedComponent,
+        applyLegendPresetToSelection,
+        classifications,
+        ruleWizard,
+        canEdit,
+    } = useBaseContext()
     const selection = readSelectedPresetTarget(selectedComponent)
     const selectedType = blockMismatches
         ? readSelectedTypeLabel(selectedComponent)
@@ -70,32 +78,40 @@ export function LegendList({
         !!selectedType && preset.elementType !== selectedType.componentType
 
     const onRowTap = (preset: LegendPreset): void => {
-        if (!isMismatch(preset)) return
+        if (!canEdit || !isMismatch(preset)) return
         setBlockedId((current) => (current === preset.id ? null : preset.id))
-    }
-
-    if (presets.length === 0) {
-        return (
-            <div className="px-3 py-4 text-center">
-                <div className="text-xs text-ink-muted mb-3">
-                    No legend presets yet. Create legend preset so that you can
-                    create object with that preset styling.
-                </div>
-                <button
-                    type="button"
-                    onClick={onCreate}
-                    className="w-full h-8 text-xs rounded-md bg-accent text-white
-                        hover:shadow-lg transition-shadow duration-150"
-                >
-                    Create a Legend Preset
-                </button>
-            </div>
-        )
     }
 
     return (
         <div>
-            <ul className="max-h-72 overflow-y-auto">
+            <SectionHeader
+                title="Categorize by data"
+                action="+ Add rule"
+                onAction={
+                    canEdit ? (): void => ruleWizard.show(null) : undefined
+                }
+            />
+            {classifications.length > 0 ? (
+                <RuleList />
+            ) : (
+                <SectionHint>
+                    Style objects by what they are, such as a dashed line for
+                    every unpaved road. <GuideLink slug="categorize-by-data" />
+                </SectionHint>
+            )}
+            <SectionHeader
+                title="Legend presets"
+                action="+ New preset"
+                onAction={canEdit ? onCreate : undefined}
+                divided
+            />
+            {presets.length === 0 && (
+                <SectionHint>
+                    Save a look once and apply it to any object.{' '}
+                    <GuideLink slug="legend-presets" />
+                </SectionHint>
+            )}
+            <ul className="max-h-[min(18rem,32vh)] overflow-y-auto">
                 {presets.map((preset) => {
                     const count = counts[preset.id] ?? 0
                     const isBlocked = blockedId === preset.id
@@ -141,7 +157,7 @@ export function LegendList({
                                     {LEGEND_TYPE_LABELS[preset.elementType]}
                                 </div>
                             </div>
-                            {!mismatched && (
+                            {canEdit && !mismatched && (
                                 <div
                                     className="flex items-center gap-1 shrink-0 overflow-hidden
                                     max-w-0 opacity-0
@@ -220,14 +236,6 @@ export function LegendList({
                     )
                 })}
             </ul>
-            <button
-                type="button"
-                onClick={onCreate}
-                className="w-full h-8 text-xs text-center text-accent-dark border-t
-                    border-border-panel hover:bg-sidebar transition-colors duration-150"
-            >
-                + New Legend Preset
-            </button>
         </div>
     )
 }
@@ -264,8 +272,13 @@ export function useLegendWizard(): {
 }
 
 export default function LegendPanel(): ReactElement | null {
-    const { legendPresets, legendPresetCounts, deleteLegendPreset } =
-        useBaseContext()
+    const {
+        legendPresets,
+        legendPresetCounts,
+        deleteLegendPreset,
+        classifications,
+        canEdit,
+    } = useBaseContext()
     const { isMobile } = useMediaQueryUtils()
     const wizard = useLegendWizard()
     const [collapsed, setCollapsed] = useState(false)
@@ -280,7 +293,9 @@ export default function LegendPanel(): ReactElement | null {
         window.dispatchEvent(new CustomEvent(LEGEND_PANEL_MOVED_EVENT))
     }, [isFloating])
 
-    if (isMobile) return null
+    const nothingToShow =
+        !canEdit && legendPresets.length === 0 && classifications.length === 0
+    if (isMobile || nothingToShow) return null
 
     return (
         <>
@@ -312,7 +327,7 @@ export default function LegendPanel(): ReactElement | null {
                             text-xs font-semibold text-ink-muted hover:bg-sidebar
                             transition-colors duration-150 rounded"
                         >
-                            <span>Legend</span>
+                            <span>Data-driven styling</span>
                             <svg
                                 width="10"
                                 height="10"

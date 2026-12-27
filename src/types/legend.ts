@@ -1,4 +1,6 @@
 import { areaFillTypeToDb, areaOpacityOf } from '../utils/areaFill'
+import { ELEMENT_STYLE_KEYS, isElementStyleKey } from '../utils/elementStyle'
+import type { ElementStyleKey } from '../utils/elementStyle'
 
 export type LegendPresetType = 'point' | 'area' | 'route' | 'circle'
 
@@ -23,7 +25,13 @@ export function isLegendPresetType(
 }
 
 export type LegendStyleKey =
-    'fill' | 'stroke' | 'linewidth' | 'strokeType' | 'fillType' | 'opacity'
+    | 'fill'
+    | 'stroke'
+    | 'linewidth'
+    | 'strokeType'
+    | 'fillType'
+    | 'opacity'
+    | ElementStyleKey
 
 export interface LegendPresetStyle {
     fill?: string
@@ -32,16 +40,46 @@ export interface LegendPresetStyle {
     strokeType?: string | null
     fillType?: string | null
     opacity?: number | null
+    fillColor?: string | null
+    strokeOpacity?: number | null
+    borderColor?: string | null
+    borderWidth?: number | null
+    pointRadius?: number | null
+    icon?: string | null
+    iconSize?: number | null
 }
 
 export const PRESET_STYLE_KEYS: Record<
     LegendPresetType,
     readonly LegendStyleKey[]
 > = {
-    point: ['fill'],
-    area: ['stroke', 'linewidth', 'strokeType', 'fillType', 'opacity'],
-    route: ['stroke', 'linewidth', 'strokeType'],
-    circle: ['fill'],
+    point: [
+        'fill',
+        'pointRadius',
+        'borderColor',
+        'borderWidth',
+        'icon',
+        'iconSize',
+        'opacity',
+    ],
+    area: [
+        'stroke',
+        'linewidth',
+        'strokeType',
+        'strokeOpacity',
+        'fillColor',
+        'fillType',
+        'opacity',
+    ],
+    route: ['stroke', 'linewidth', 'strokeType', 'strokeOpacity'],
+    circle: [
+        'fill',
+        'borderColor',
+        'borderWidth',
+        'icon',
+        'iconSize',
+        'opacity',
+    ],
 }
 
 export const LEGEND_STYLE_KEYS: ReadonlySet<string> = new Set<string>([
@@ -51,6 +89,7 @@ export const LEGEND_STYLE_KEYS: ReadonlySet<string> = new Set<string>([
     'strokeType',
     'fillType',
     'opacity',
+    ...ELEMENT_STYLE_KEYS,
 ])
 
 export interface LegendPreset {
@@ -64,7 +103,7 @@ export interface LegendPreset {
 }
 
 export function presetStylePatch(
-    preset: LegendPreset
+    preset: Pick<LegendPreset, 'elementType' | 'style'>
 ): Record<string, unknown> {
     const keys = PRESET_STYLE_KEYS[preset.elementType]
     const patch: Record<string, unknown> = {}
@@ -74,7 +113,11 @@ export function presetStylePatch(
             patch.fillType = areaFillTypeToDb(value)
             return
         }
-        if (key === 'opacity') {
+        if (isElementStyleKey(key)) {
+            patch[key] = value ?? null
+            return
+        }
+        if (key === 'opacity' && preset.elementType === 'area') {
             patch.opacity = areaOpacityOf({ opacity: value })
             return
         }

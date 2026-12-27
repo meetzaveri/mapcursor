@@ -48,7 +48,7 @@ test.describe('opacity', () => {
         ).toHaveCount(0)
     })
 
-    test('a circle has no opacity control', async ({ page }) => {
+    test('a selected circle offers an opacity control', async ({ page }) => {
         const box = await getCanvasBox(page)
         const circle = await drawShape(page, 'circle', {
             startX: box.x + 260,
@@ -63,7 +63,7 @@ test.describe('opacity', () => {
 
         await expect(
             page.locator('#floating-toolbar #slider-main')
-        ).toHaveCount(0)
+        ).toHaveCount(1)
     })
 
     test('a circle is created half-transparent so the basemap reads through', async ({

@@ -1,6 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
-import { lngLatToSurface, makeLngLatToSurface } from '../baseTypes/mercator'
+import {
+    lngLatToSurface,
+    makeLngLatToSurface,
+    nearestCopyOffset,
+} from '../baseTypes/mercator'
 import type { MapAnchor } from '../baseTypes/types'
+import type { CameraFeed } from '../utils/cameraFeed'
 import type { ActivePlaceMarker, PlaceMarkerInfo } from '../types/placeMarker'
 
 interface PlaceMarkerTarget {
@@ -18,7 +23,8 @@ export interface PlaceMarkerApi {
 }
 
 export function usePlaceMarker(
-    readAnchor: () => MapAnchor | null
+    readAnchor: () => MapAnchor | null,
+    feed: CameraFeed
 ): PlaceMarkerApi {
     const [marker, setMarker] = useState<ActivePlaceMarker | null>(null)
     const keyRef = useRef(0)
@@ -38,12 +44,17 @@ export function usePlaceMarker(
         if (!marker || !anchor) return null
         setMarker(null)
         const toSurface = makeLngLatToSurface(anchor)
+        const { x, y } = lngLatToSurface(marker.lngLat, anchor)
+        const camera = feed.last()
+        const offset = camera ? nearestCopyOffset(x, camera, anchor) : 0
         return {
-            ...lngLatToSurface(marker.lngLat, anchor),
+            x: x + offset,
+            y,
             name: marker.name,
-            outline: marker.area?.outline.map(([lng, lat]) =>
-                toSurface(lng, lat)
-            ),
+            outline: marker.area?.outline.map(([lng, lat]) => {
+                const p = toSurface(lng, lat)
+                return { x: p.x + offset, y: p.y }
+            }),
         }
     }
 

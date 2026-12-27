@@ -7,6 +7,13 @@ import type { ServerBaseConfig } from '../baseTypes/serverConfig'
 import type { LegendPreset } from './legend'
 import type { LegendPresetInput } from '../hooks/useLegendPresets'
 import type { UseMetaPropertiesApi } from '../hooks/useMetaProperties'
+import type { PropertyValue } from '../hooks/usePropertyValuesLoader'
+import type { Classification } from './classification'
+import type { RuleDraft } from '../utils/classification/ruleDraft'
+import type { Overlays } from '../utils/classification/styleOverlay'
+import type { RuleWizardApi } from '../hooks/useRuleWizard'
+import type { BaseStatus } from '../hooks/useBaseAccess'
+import type { AccessRole, BaseAccessRow } from '../utils/baseAccess'
 
 export type SurfacePosition = [number, number]
 
@@ -14,6 +21,10 @@ export type SurfaceGeometry =
     | { type: 'Point'; coordinates: SurfacePosition }
     | { type: 'LineString'; coordinates: SurfacePosition[] }
     | { type: 'Polygon'; coordinates: SurfacePosition[][] }
+    | { type: 'MultiLineString'; coordinates: SurfacePosition[][] }
+    | { type: 'MultiPolygon'; coordinates: SurfacePosition[][][] }
+
+export type ComponentOrigin = 'drawn' | 'geojson'
 
 export interface ComponentMetadata {
     geometry: SurfaceGeometry
@@ -24,6 +35,8 @@ export interface ComponentRecord {
     id: string
     componentType: string
     objectClass?: 'shape' | 'geo'
+    origin?: ComponentOrigin | null
+    datasetId?: string | null
     zoomResistant?: boolean | null
     x: number
     y: number
@@ -40,6 +53,13 @@ export interface ComponentRecord {
     fillType?: string | null
     textColor: string | null
     opacity?: number | null
+    fillColor?: string | null
+    strokeOpacity?: number | null
+    borderColor?: string | null
+    borderWidth?: number | null
+    pointRadius?: number | null
+    icon?: string | null
+    iconSize?: number | null
     legendPresetId?: string | null
     baseId: string | null
     baseName: string | null
@@ -61,6 +81,8 @@ export interface CameraChangeEvent {
 
 export interface BaseProps {
     serverBaseConfig?: ServerBaseConfig | null
+    serverBase?: BaseAccessRow | null
+    loadFailed?: boolean
 }
 
 export type SelectedComponent = unknown
@@ -73,12 +95,19 @@ export interface BaseContextValue {
     baseId: string
     isPersisted: boolean
     persistBase: () => Promise<string>
-    shareBase: () => Promise<string>
+    shareBase: (role: AccessRole) => Promise<string>
+    stopSharing: () => Promise<void>
+    baseStatus: BaseStatus
+    isOwner: boolean
+    canEdit: boolean
+    // What everyone else can do. Null when the base is private.
+    publicRole: AccessRole | null
     backgroundBaseId: string | null
     onCreateBase: () => void
     createBaseLoading: boolean
     clearBase: () => void
     beginBaseImport: () => void
+    importDataFiles: (files: File[]) => void
     showCanvasNotice: (message: string, durationMs?: number) => void
 
     twoJSInstance: Two | null
@@ -150,6 +179,18 @@ export interface BaseContextValue {
     applyLegendPresetToSelection: (preset: LegendPreset | null) => void
     legendPresetCounts: Record<string, number>
 
+    classifications: Classification[]
+    saveRule: (draft: RuleDraft) => Promise<void>
+    // Takes every rule id, highest priority first.
+    reorderRules: (ids: readonly string[]) => Promise<void>
+    ruleWizard: RuleWizardApi
+    // Which rules set what on each object.
+    ruleOverlays: Overlays
+    removeRule: (id: string) => Promise<void>
+    // Objects per class id, and per rule id for those matching no class.
+    ruleCounts: ReadonlyMap<string, number>
+    loadPropertyValues: (propertyId: string) => Promise<PropertyValue[]>
+
     meta: UseMetaPropertiesApi
 
     reorderSelected: (op: 'front' | 'forward' | 'backward' | 'back') => void
@@ -180,6 +221,10 @@ export interface BaseContextValue {
     bucketLog: HistoryEntry[]
     bucketLogRef: MutableRefObject<HistoryEntry[]>
     recordBatchToHistoryLog: (entries: HistoryEntry[]) => void
+    commitBatch: (entries: HistoryEntry[]) => void
+    readMapAnchor: () => MapAnchor | null
+    geoJsonEditorOpen: boolean
+    setGeoJsonEditorOpen: (open: boolean) => void
     undoLastAction: () => void
     redoLastAction: () => void
 

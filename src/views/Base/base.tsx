@@ -21,15 +21,12 @@ import {
     DELETE_BULK_COMPONENTS,
     UPDATE_COMPONENT_INFO,
     CREATE_BASE,
-    UPDATE_BASE_VISIBILITY,
-    SHARE_PERSISTED_BASE,
     INSERT_BULK_LEGEND_PRESETS,
     RESTYLE_COMPONENTS_BY_PRESET,
 } from '../../schema/mutations'
 import LegendPanel from '../../components/legend/legendPanel'
 import MetaPropertiesPanel from '../../components/metaProperties/metaPropertiesPanel'
 import MobileSideActions from '../../components/sidebar/mobileSideActions'
-import PresetChips from '../../components/legend/presetChips'
 import {
     useLegendPresets,
     writeLegendPresetsLocal,
@@ -41,7 +38,7 @@ import {
     writeArmedPresets,
 } from '../../utils/armedLegendPreset'
 import type { ArmedPresetMap } from '../../utils/armedLegendPreset'
-import { presetStylePatch } from '../../types/legend'
+import { isLegendPresetType, presetStylePatch } from '../../types/legend'
 import {
     applyPresetToElement,
     applyPresetToMany,
@@ -107,8 +104,27 @@ import ImportBaseModal from '../../components/modals/ImportBaseModal'
 import {
     excludeImages,
     openBaseFilePicker,
-    parseImportedBase,
+    parseImportedBaseValue,
+    withFreshObjectIds,
 } from '../../utils/importBase'
+import { isGeoJson } from '../../utils/geojson/parseGeoJson'
+import { useGeoJsonImport } from '../../hooks/useGeoJsonImport'
+import { useClassifications } from '../../hooks/useClassifications'
+import GeoJsonEditorPane from '../../components/geojsonEditor/geoJsonEditorPane'
+import { isElementStyleKey } from '../../utils/elementStyle'
+import { useStyleOverlay } from '../../hooks/useStyleOverlay'
+import { surfaceUnitsPerMeter } from '../../baseTypes/mercator'
+import { usePropertyValuesLoader } from '../../hooks/usePropertyValuesLoader'
+import { writeClassificationsLocal } from '../../utils/classification/classificationStore'
+import { overlayOf } from '../../utils/classification/styleOverlay'
+import {
+    RULE_STYLES,
+    styleKeyOfProperty,
+} from '../../utils/classification/ruleStyles'
+import { buildRule } from '../../utils/classification/ruleDraft'
+import type { RuleDraft } from '../../utils/classification/ruleDraft'
+import { useRuleWizard } from '../../hooks/useRuleWizard'
+import RuleWizard from '../../components/legend/ruleWizard'
 import { restoreImageAssets } from '../../utils/assetStore'
 import { useMetaProperties } from '../../hooks/useMetaProperties'
 import type { UseMetaPropertiesApi } from '../../hooks/useMetaProperties'
@@ -198,6 +214,10 @@ import {
     setProperties,
 } from '../../utils/geometry'
 import { BaseContext, useBaseContext } from './baseContext'
+import { readOnlyContext } from './readOnlyContext'
+import { useBaseAccess } from '../../hooks/useBaseAccess'
+import type { AccessRole } from '../../utils/baseAccess'
+import ViewOnlyBadge from '../../components/viewOnlyBadge'
 
 export { BaseContext, useBaseContext }
 
@@ -279,6 +299,21 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         skip: !isPersisted,
     })
 
+    const {
+        isOwner,
+        canEdit,
+        publicRole,
+        status: baseStatus,
+        grantPublic,
+        sharePersisted,
+        stopSharing,
+    } = useBaseAccess({
+        baseId,
+        isPersisted,
+        row: props.serverBase,
+        failed: !!props.loadFailed,
+    })
+
     const { data: getComponentTypesData } = useQuery(GET_COMPONENT_TYPES)
 
     const [insertComponent] = useMutation(INSERT_COMPONENT, {
@@ -314,8 +349,6 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     const [createBase, { loading: createBaseLoading, data: createBaseData }] =
         useMutation(CREATE_BASE)
 
-    const [updateBaseVisibility] = useMutation(UPDATE_BASE_VISIBILITY)
-    const [sharePersistedBase] = useMutation(SHARE_PERSISTED_BASE)
 
     const [insertBulkComponents] = useMutation(INSERT_BULK_COMPONENTS, {
         ignoreResults: true,
@@ -446,7 +479,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         (): MapAnchor | null => readBackdropConfig().mapAnchor ?? null,
         [readBackdropConfig]
     )
-    const placeMarker = usePlaceMarker(readMapAnchor)
+    const placeMarker = usePlaceMarker(readMapAnchor, cameraFeed)
     const { show: showPlaceMarker, dismiss: dismissPlaceMarker } = placeMarker
 
     const { showMobileToolbarPanel, setShowMobileToolbarPanel } =
@@ -565,6 +598,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         bucketLogRef,
         recordToHistoryLog,
         recordBatchToHistoryLog,
+        commitBatch,
         undoLastAction,
         redoLastAction,
         clearHistory,
@@ -609,6 +643,28 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     })
     applyMetaHistoryRef.current = metaPropertiesApi.applyHistory
 
+    const {
+        classifications: storedClassifications,
+        classificationsRef,
+        saveClassification,
+        deleteClassification,
+        reorderClassifications,
+        mergeIncoming: mergeIncomingClassifications,
+        persistToBase: persistClassificationsToBase,
+    } = useClassifications({
+        baseId,
+        isPersistedRef,
+        seed: getComponentsForBaseData?.classifications,
+    })
+
+    const [geoJsonEditorOpen, setGeoJsonEditorOpen] = useState(false)
+
+    const loadPropertyValues = usePropertyValuesLoader({
+        baseId,
+        isPersistedRef,
+        readLocalValues: () => metaPropertiesApi.readLocalSet().values,
+    })
+
     const [showBaseFullModal, setShowBaseFullModal] = useState(false)
     onDraftOverBudgetRef.current = (): void => {
         if (historyLogRef.current.length === 0) return
@@ -634,7 +690,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                     viewport,
                     readBackdropConfig(),
                     legendPresetsRef.current,
-                    metaSet
+                    metaSet,
+                    classificationsRef.current
                 )
             )
         setShowBaseFullModal(false)
@@ -672,7 +729,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     }, [currentElement])
 
     const importAsNewCanvas = useCallback(
-        (parsed: ParsedImport): void => {
+        (imported: ParsedImport): void => {
+            const parsed = withFreshObjectIds(imported)
             window.dispatchEvent(new Event('clearSelector'))
             setSelectedComponent(null)
             twoJSInstanceRef.current?.clear()
@@ -709,6 +767,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                         baseId: newLocalId,
                     })),
                 })
+                writeClassificationsLocal(newLocalId, parsed.classifications)
             }
 
             skipComponentStoreResetRef.current = true
@@ -793,17 +852,60 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
 
             await metaPropertiesApi
                 .mergeIncoming(parsed.metaProperties, idMap)
+                .then((propertyIdMap) =>
+                    mergeIncomingClassifications(
+                        parsed.classifications,
+                        propertyIdMap
+                    )
+                )
                 .catch((e) => console.error('[import] meta merge failed', e))
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [baseId]
     )
 
-    const beginBaseImport = useCallback(async (): Promise<void> => {
-        const text = await openBaseFilePicker()
-        if (text == null) return
+    const rejectIfWontFit = useCallback(
+        (projected: ComponentStore): boolean => {
+            if (draftFitsForStore(projected)) return false
+            setImportError(
+                "This canvas is too large to fit in this browser's local storage. " +
+                    'Browsers store canvas text at roughly twice its file size and ' +
+                    'cap local storage near 5 MB, so very large canvases can’t be ' +
+                    'saved locally. Try a smaller one, or split it across canvases.'
+            )
+            return true
+        },
+        []
+    )
+
+    const {
+        summary: geoJsonSummary,
+        prepare: prepareGeoJson,
+        add: addGeoJson,
+        reset: resetGeoJson,
+    } = useGeoJsonImport({
+        baseId,
+        storeRef: stateRefForComponentStore,
+        zuiRef: zuiInBaseRef,
+        readAnchor: readMapAnchor,
+        setMapAnchor,
+        rememberLocalBaseId,
+        mergeImportedBase,
+        rejectIfWontFit,
+    })
+
+    const importText = useCallback((text: string): void => {
+        resetGeoJson()
+        pendingImportRef.current = null
+        setImportError(null)
         try {
-            const raw = parseImportedBase(text)
+            const value: unknown = JSON.parse(text)
+            if (isGeoJson(value)) {
+                prepareGeoJson(value)
+                setShowImportChooser(true)
+                return
+            }
+            const raw = parseImportedBaseValue(value)
             const parsed = isPersistedRef.current ? excludeImages(raw) : raw
             if (Object.keys(parsed.components).length === 0) {
                 pendingImportRef.current = null
@@ -823,21 +925,34 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             )
         }
         setShowImportChooser(true)
-    }, [])
+    }, [prepareGeoJson, resetGeoJson])
 
-    const rejectIfWontFit = useCallback(
-        (projected: ComponentStore): boolean => {
-            if (draftFitsForStore(projected)) return false
-            setImportError(
-                "This canvas is too large to fit in this browser's local storage. " +
-                    'Browsers store canvas text at roughly twice its file size and ' +
-                    'cap local storage near 5 MB, so very large canvases can’t be ' +
-                    'saved locally. Try a smaller one, or split it across canvases.'
-            )
-            return true
+    const beginBaseImport = useCallback(async (): Promise<void> => {
+        const text = await openBaseFilePicker()
+        if (text != null) importText(text)
+    }, [importText])
+
+    const importDataFiles = useCallback(
+        (files: File[]): void => {
+            const [file] = files
+            if (!file) return
+            if (files.length > 1) {
+                showCanvasNotice('Drop one file at a time. Importing the first one.')
+            }
+            file.text()
+                .then(importText)
+                .catch(() => showCanvasNotice('Could not read this file.'))
         },
-        []
+        [importText, showCanvasNotice]
     )
+
+    const handleGeoJsonAdd = useCallback(() => {
+        addGeoJson(() => setShowImportChooser(false)).catch((e) => {
+            console.error('[import] GeoJSON add failed', e)
+            setImportError('Could not add this GeoJSON to the map.')
+            setShowImportChooser(true)
+        })
+    }, [addGeoJson])
 
     const handleImportOpenAsNew = useCallback(() => {
         const parsed = pendingImportRef.current
@@ -874,8 +989,9 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     const handleImportChooserClose = useCallback(() => {
         setShowImportChooser(false)
         pendingImportRef.current = null
+        resetGeoJson()
         setImportError(null)
-    }, [])
+    }, [resetGeoJson])
 
     useEffect(() => {
         clearDrawModesFromStorage()
@@ -1141,7 +1257,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
     useEffect(() => {
         if (askedMapStartRef.current) return
         if (hadStoredMapAnchor) return
-        if (!backdropReady) return
+        if (!backdropReady || !canEdit) return
 
         const store = stateRefForComponentStore.current ?? {}
         const mapHasContent = Object.values(store).some(
@@ -1153,7 +1269,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         mapStartPendingRef.current = true
         trackEvent('map_start_shown')
         setShowMapStartModal(true)
-    }, [hadStoredMapAnchor, backdropReady, componentStore])
+    }, [hadStoredMapAnchor, backdropReady, componentStore, canEdit])
 
     const settleOnTimezoneCity = useCallback((): void => {
         setMapAnchor({
@@ -1470,7 +1586,10 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 if (val === undefined && key === 'legendPresetId') {
                     val = null
                 }
-                if (val === undefined && key === 'fillType') {
+                if (
+                    val === undefined &&
+                    (key === 'fillType' || isElementStyleKey(key))
+                ) {
                     val = null
                 }
                 if (val !== undefined) {
@@ -1755,13 +1874,18 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
             })
         }
 
-        await metaPropertiesApi.persistToBase(serverBaseId, componentIdMap)
+        const propertyIdMap = await metaPropertiesApi.persistToBase(
+            serverBaseId,
+            componentIdMap
+        )
+        await persistClassificationsToBase(serverBaseId, propertyIdMap)
 
         const newLocalId = generateUUID()
 
         try {
             writeAnchorConfig(newLocalId, readBackdropConfig())
             writeLegendPresetsLocal(newLocalId, legendPresetsRef.current)
+            writeClassificationsLocal(newLocalId, classificationsRef.current)
             const localMeta = metaPropertiesApi.readLocalSet()
             writeMetaLocal(newLocalId, {
                 properties: localMeta.properties.map((p) => ({
@@ -1813,22 +1937,14 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         return serverBaseId
     }
 
-    const shareBase = async (): Promise<string> => {
+    const shareBase = async (role: AccessRole): Promise<string> => {
         if (!isPersistedRef.current) {
             const serverBaseId = await persistBase()
-            await updateBaseVisibility({ variables: { id: serverBaseId } })
+            await grantPublic(serverBaseId, role)
             return serverBaseId
         }
 
-        const geo = captureShareGeo()
-        await sharePersistedBase({
-            variables: {
-                id: baseId,
-                landingLng: geo.landing?.lngLat[0] ?? null,
-                landingLat: geo.landing?.lngLat[1] ?? null,
-                landingZoom: geo.landing?.zoom ?? null,
-            },
-        })
+        await sharePersisted(role, captureShareGeo().landing)
         return baseId
     }
 
@@ -2192,6 +2308,50 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         updateComponentBulkPropertiesInLocalStore,
     }
 
+    const ruleAnchor = readMapAnchor()
+    const ruleWizard = useRuleWizard()
+    const {
+        rules: classifications,
+        ruleCounts,
+        ruleOverlays,
+    } = useStyleOverlay({
+        baseId,
+        isPersistedRef,
+        twoJSInstance,
+        classifications: storedClassifications,
+        componentStore,
+        metaProperties: metaPropertiesApi.metaProperties,
+        valuesVersion: metaPropertiesApi.valuesVersion,
+        readLocalValues: () => metaPropertiesApi.readLocalSet().values,
+        unitsPerMeter: ruleAnchor ? surfaceUnitsPerMeter(ruleAnchor) : null,
+    })
+
+    // A rule paints over the object's own style, so an edit to that style is
+    // saved but not visible. Say so instead of looking broken.
+    const explainHiddenEdit = (id: string, properties: string[]): void => {
+        const overlay = overlayOf(id)
+        const type = stateRefForComponentStore.current[id]?.componentType
+        if (!overlay || !isLegendPresetType(type)) return
+        const key = properties
+            .map((p) => styleKeyOfProperty(type, p))
+            .find((k) => k && overlay.styles[k] !== undefined)
+        if (!key) return
+        const rule = classifications.find((r) => r.id === overlay.ruleIds[key])
+        const property = metaPropertiesApi.metaProperties.find(
+            (p) => p.id === rule?.propertyId
+        )
+        showCanvasNotice(
+            `The ${RULE_STYLES[key].label} is set by “${property?.name ?? 'a property'}”. Edit that rule to change it.`
+        )
+    }
+
+    const applyPropertyWithNotice: typeof applyProperty = (key, value, opts) => {
+        applyProperty(key, value, opts)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const id = (selectedComponent as any)?.group?.data?.elementData?.id
+        if (id && !opts?.preview) explainHiddenEdit(id, [key])
+    }
+
     const snapshotForPreset = useCallback(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (id: string, keys: string[]): Record<string, any> => {
@@ -2202,7 +2362,12 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 let val = (current as any)?.[key]
                 if (val === undefined && key === 'legendPresetId') val = null
-                if (val === undefined && key === 'fillType') val = null
+                if (
+                    val === undefined &&
+                    (key === 'fillType' || isElementStyleKey(key))
+                ) {
+                    val = null
+                }
                 if (val === undefined && key === 'opacity') {
                     val = readOpacity(current)
                 }
@@ -2282,15 +2447,26 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         ]
     )
 
+    const saveRule = useCallback(
+        async (draft: RuleDraft): Promise<void> => {
+            const existing = classificationsRef.current.find(
+                (r) => r.id === draft.id
+            )
+            await saveClassification(draft.id, buildRule(draft, existing))
+        },
+        [classificationsRef, saveClassification]
+    )
+
     const applyLegendPresetToSelection = useCallback(
         (preset: LegendPreset | null): void => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const id = (selectedComponent as any)?.group?.data?.elementData?.id
             if (!id) return
             applyPresetToElement(legendApplyDeps, id, preset)
+            if (preset) explainHiddenEdit(id, Object.keys(preset.style))
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [selectedComponent, twoJSInstance]
+        [selectedComponent, twoJSInstance, classifications]
     )
 
     useEffect(() => {
@@ -2351,6 +2527,11 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         isPersisted,
         persistBase,
         shareBase,
+        stopSharing,
+        baseStatus,
+        isOwner,
+        canEdit,
+        publicRole,
         showCanvasNotice,
         backgroundBaseId,
         isPencilMode,
@@ -2383,7 +2564,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         zuiInBase,
         selectedComponent,
         setSelectedComponentInBase,
-        applyProperty,
+        applyProperty: applyPropertyWithNotice,
         selectedGroup,
         applyGroupProperty,
         legendPresets,
@@ -2392,6 +2573,14 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         deleteLegendPreset,
         applyLegendPresetToSelection,
         legendPresetCounts,
+        classifications,
+        ruleCounts,
+        ruleOverlays,
+        ruleWizard,
+        saveRule,
+        reorderRules: reorderClassifications,
+        removeRule: deleteClassification,
+        loadPropertyValues,
         meta: metaPropertiesApi,
         reorderSelected,
         fitToContent,
@@ -2419,16 +2608,25 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
         bucketLog,
         bucketLogRef,
         recordBatchToHistoryLog,
+        commitBatch,
+        readMapAnchor,
+        geoJsonEditorOpen,
+        setGeoJsonEditorOpen,
         undoLastAction,
         redoLastAction,
         clearBase,
         beginBaseImport,
-    }
+        importDataFiles,
+    } as unknown as BaseContextValue
 
     return (
         <>
             <BaseContext.Provider
-                value={contextValueForSidebar as unknown as BaseContextValue}
+                value={
+                    canEdit
+                        ? contextValueForSidebar
+                        : readOnlyContext(contextValueForSidebar)
+                }
             >
                 <div>
                     {!mapFirstPaint && (
@@ -2441,7 +2639,13 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                         />
                     )}
                     <Sidebar chromeShown={mapFirstPaint} />
-                    <ToolbarIntro ready={mapFirstPaint && !showMapStartModal} />
+                    {canEdit ? (
+                        <ToolbarIntro
+                            ready={mapFirstPaint && !showMapStartModal}
+                        />
+                    ) : (
+                        <ViewOnlyBadge />
+                    )}
                     {isMobile && showMultiClickDrawControls && (
                         <div
                             style={{
@@ -2478,15 +2682,20 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                             </button>
                         </div>
                     )}
-                    <MobileDeleteButton
-                        drawInProgress={
-                            showMultiClickDrawControls || isEditingText
-                        }
-                    />
-                    <MobileTextControls
-                        drawInProgress={showMultiClickDrawControls}
-                    />
-                    {!isRubberMode &&
+                    {canEdit && (
+                        <>
+                            <MobileDeleteButton
+                                drawInProgress={
+                                    showMultiClickDrawControls || isEditingText
+                                }
+                            />
+                            <MobileTextControls
+                                drawInProgress={showMultiClickDrawControls}
+                            />
+                        </>
+                    )}
+                    {canEdit &&
+                        !isRubberMode &&
                         isMobile &&
                         Boolean(
                             selectedComponent || selectedGroup || isPencilMode
@@ -2515,12 +2724,18 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                                 />
                             </button>
                         )}
-                    <ElementPropertiesToolbar />
-                    <PresetChips />
+                    {canEdit && <ElementPropertiesToolbar />}
                     <ChromeReveal shown={mapFirstPaint} order={4}>
                         <LegendPanel />
                     </ChromeReveal>
+                    {canEdit && <RuleWizard />}
                     <MetaPropertiesPanel />
+                    {!isMobile && canEdit && (
+                        <GeoJsonEditorPane
+                            open={geoJsonEditorOpen}
+                            onClose={(): void => setGeoJsonEditorOpen(false)}
+                        />
+                    )}
                     <MobileSideActions chromeShown={mapFirstPaint} />
                     <Canvas
                         pointerToggle={pointerToggle}
@@ -2550,6 +2765,7 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                             marker={placeMarker.marker}
                             feed={cameraFeed}
                             readAnchor={readMapAnchor}
+                            canAdd={canEdit}
                             onAddPoint={addPlaceAsPoint}
                             onAddArea={addPlaceAsArea}
                             onDismiss={dismissPlaceMarker}
@@ -2615,6 +2831,8 @@ const BaseViewPage: React.FC<BaseProps> = (props) => {
                 excludedImages={pendingImportRef.current?.excludedImages}
                 onOpenAsNew={handleImportOpenAsNew}
                 onMerge={handleImportMerge}
+                geoJson={geoJsonSummary}
+                onAddGeoJson={handleGeoJsonAdd}
             />
             <Toast
                 open={canvasNotice !== null}

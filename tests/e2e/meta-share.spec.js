@@ -67,7 +67,7 @@ const META = {
     ],
 }
 
-async function openSharableCanvas(page, { components }) {
+async function openSharableCanvas(page, { components, extraStorage = {} }) {
     const requests = []
     await page.route('**/v1/graphql', async (route) => {
         let data = {}
@@ -98,7 +98,7 @@ async function openSharableCanvas(page, { components }) {
         })
     })
     await page.addInitScript(
-        ({ base, components, meta }) => {
+        ({ base, components, meta, extra }) => {
             if (sessionStorage.getItem('seeded')) return
             sessionStorage.setItem('seeded', '1')
             localStorage.setItem('userId', 'test-user-id')
@@ -119,8 +119,9 @@ async function openSharableCanvas(page, { components }) {
                 })
             )
             localStorage.setItem(`mapcursor_meta_${base}`, JSON.stringify(meta))
+            Object.entries(extra).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)))
         },
-        { base: LOCAL_BASE, components, meta: META }
+        { base: LOCAL_BASE, components, meta: META, extra: extraStorage }
     )
     await page.goto('/')
     await page.waitForSelector('[data-component-id="local-point"]', { timeout: 15_000 })
@@ -185,5 +186,64 @@ test('sharing carries properties and values across, re-keyed, minus images', asy
     )
     expect(order.indexOf('insertBulkComponents')).toBeLessThan(
         order.indexOf('insertBulkMetaValues')
+    )
+})
+
+test('sharing carries rules across with their styles, pointing at the new property ids', async ({
+    page,
+    context,
+}) => {
+    const rule = {
+        id: 'rule-hours',
+        baseId: LOCAL_BASE,
+        propertyId: 'prop-hours',
+        elementType: 'point',
+        kind: 'category',
+        styleKey: 'fillColor',
+        fallbackValue: '#BDBDBD',
+        datasetId: null,
+        position: 0,
+        createdBy: null,
+        classes: [
+            { id: 'class-open', styleValue: '#4E79A7', position: 0, min: null, max: null, value: '9am–6pm', label: null },
+        ],
+    }
+    const requests = await openSharableCanvas(page, {
+        components: [POINT],
+        extraStorage: {
+            [`mapcursor_classifications_${LOCAL_BASE}`]: [rule],
+        },
+    })
+    context.on('page', (p) => void p.close().catch(() => {}))
+    await page.click('#mc-share-button')
+    await page.click('button:has-text("Yes, share")')
+    await expect
+        .poll(() => requests.some((r) => r.operationName === 'insertBulkClassifications'))
+        .toBe(true)
+
+    const op = (name) => requests.find((r) => r.operationName === name)
+    const sharedProperty = op('insertBulkMetaProperties').variables.objects[0]
+    const [sharedRule] = op('insertBulkClassifications').variables.objects
+
+    expect(sharedRule.id).not.toBe('rule-hours')
+    expect(sharedRule).toMatchObject({
+        baseId: sharedProperty.baseId,
+        propertyId: sharedProperty.id,
+        elementType: 'point',
+        kind: 'category',
+        styleKey: 'fillColor',
+        fallbackValue: '#BDBDBD',
+    })
+    expect(sharedRule.classes.data).toHaveLength(1)
+    expect(sharedRule.classes.data[0]).toMatchObject({
+        styleValue: '#4E79A7',
+        value: '9am–6pm',
+        baseId: sharedProperty.baseId,
+    })
+    expect(sharedRule.classes.data[0].classificationId).toBeUndefined()
+
+    const order = requests.map((r) => r.operationName)
+    expect(order.indexOf('insertBulkMetaProperties')).toBeLessThan(
+        order.indexOf('insertBulkClassifications')
     )
 })

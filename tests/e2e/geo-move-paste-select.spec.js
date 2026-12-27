@@ -187,7 +187,10 @@ for (const [name, id] of [
                     const g = document.querySelector(
                         `g[data-component-id="${id}"]`
                     )
-                    return Array.from(g.querySelectorAll('path')).filter(
+                    const dots = document.querySelectorAll(
+                        `[data-vertex-owner="${g.id}"] path`
+                    )
+                    return Array.from(dots).filter(
                         (h) =>
                             h.getAttribute('fill') === fill &&
                             Number(h.getAttribute('fill-opacity') ?? 1) > 0

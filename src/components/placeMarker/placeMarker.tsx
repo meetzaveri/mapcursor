@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
-import { lngLatToSurface } from '../../baseTypes/mercator'
+import { lngLatToSurface, nearestCopyOffset } from '../../baseTypes/mercator'
 import type { MapAnchor } from '../../baseTypes/types'
 import {
     POINT_BORDER_COLOR,
@@ -19,6 +19,7 @@ interface PlaceMarkerProps {
     marker: ActivePlaceMarker
     feed: CameraFeed
     readAnchor: () => MapAnchor | null
+    canAdd: boolean
     onAddPoint: () => void
     onAddArea: () => void
     onDismiss: () => void
@@ -28,6 +29,7 @@ const PlaceMarker = ({
     marker,
     feed,
     readAnchor,
+    canAdd,
     onAddPoint,
     onAddArea,
     onDismiss,
@@ -47,8 +49,9 @@ const PlaceMarker = ({
                 return
             }
             const { x, y } = lngLatToSurface(marker.lngLat, anchor)
+            const left = x + nearestCopyOffset(x, camera, anchor)
             el.style.visibility = 'visible'
-            el.style.transform = `translate3d(${x * camera.scale + camera.tx}px, ${y * camera.scale + camera.ty}px, 0)`
+            el.style.transform = `translate3d(${left * camera.scale + camera.tx}px, ${y * camera.scale + camera.ty}px, 0)`
         }
         place()
         return feed.subscribe(place)
@@ -92,6 +95,7 @@ const PlaceMarker = ({
             {area && (
                 <PlaceOutline
                     outline={area.outline}
+                    lngLat={marker.lngLat}
                     feed={feed}
                     readAnchor={readAnchor}
                 />
@@ -125,16 +129,18 @@ const PlaceMarker = ({
                     >
                         {marker.name}
                     </span>
-                    <button
-                        ref={addRef}
-                        type="button"
-                        onClick={area ? onAddArea : onAddPoint}
-                        className="ml-1 h-9 tablet-landscape:h-7 px-2.5 tablet-landscape:px-2 rounded text-xs font-medium text-white
-                        bg-accent hover:bg-accent-dark cursor-pointer
-                        transition-colors duration-150"
-                    >
-                        {area ? '+ Add as area' : '+ Add as point'}
-                    </button>
+                    {canAdd && (
+                        <button
+                            ref={addRef}
+                            type="button"
+                            onClick={area ? onAddArea : onAddPoint}
+                            className="ml-1 h-9 tablet-landscape:h-7 px-2.5 tablet-landscape:px-2 rounded text-xs font-medium text-white
+                            bg-accent hover:bg-accent-dark cursor-pointer
+                            transition-colors duration-150"
+                        >
+                            {area ? '+ Add as area' : '+ Add as point'}
+                        </button>
+                    )}
                 </div>
             </div>
         </>

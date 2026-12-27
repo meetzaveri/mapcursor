@@ -98,7 +98,7 @@ function MetaPanelBody({
     target: SelectedMetaObject
     grip?: ReactNode
 }): ReactElement {
-    const { meta, isPersisted } = useBaseContext()
+    const { meta, isPersisted, canEdit } = useBaseContext()
     const { values, loading, error } = useObjectMetaValues(target.objectId)
     const [view, setView] = useState<'list' | 'wizard'>('list')
     const [renaming, setRenaming] = useState<MetaProperty | null>(null)
@@ -175,8 +175,9 @@ function MetaPanelBody({
                     )}
                     {rows.length === 0 && !loading && !error && (
                         <div className="px-3 py-4 text-center text-xs text-ink-muted">
-                            No properties on this {noun} yet. Add details like
-                            opening hours, a photo or a contact email.
+                            No properties on this {noun} yet.
+                            {canEdit &&
+                                ' Add details like opening sq_kms, station_name a photo or a contact.'}
                         </div>
                     )}
                     {rows.length > 0 && (
@@ -187,6 +188,7 @@ function MetaPanelBody({
                                     property={property}
                                     value={value}
                                     objectNoun={noun}
+                                    readOnly={!canEdit}
                                     onSave={(draft): Promise<string | null> =>
                                         saveValue(property, draft)
                                     }
@@ -203,14 +205,16 @@ function MetaPanelBody({
                             ))}
                         </ul>
                     )}
-                    <button
-                        type="button"
-                        onClick={(): void => setView('wizard')}
-                        className="w-full h-8 text-xs text-center text-accent-dark border-t
-                            border-border-panel hover:bg-sidebar transition-colors duration-150"
-                    >
-                        + Add property
-                    </button>
+                    {canEdit && (
+                        <button
+                            type="button"
+                            onClick={(): void => setView('wizard')}
+                            className="w-full h-8 text-xs text-center text-accent-dark border-t
+                                border-border-panel hover:bg-sidebar transition-colors duration-150"
+                        >
+                            + Add property
+                        </button>
+                    )}
                 </>
             )}
 

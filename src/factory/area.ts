@@ -2,7 +2,13 @@ import Main from './main'
 import Two from 'two.js'
 import { strokeTypeToDashes } from '../utils/misc'
 import { areaFillFor } from '../utils/areaFill'
-import { geometryPositions, readGeometry } from '../utils/geometry'
+import {
+    geometryPositions,
+    geometryRings,
+    isMultiRing,
+    readGeometry,
+} from '../utils/geometry'
+import { makeRingPath } from './ringPath'
 import type { ComponentMetadata } from '../types/base'
 
 export interface AreaProperties {
@@ -22,16 +28,23 @@ export default class AreaFactory extends Main<AreaProperties> {
 
     createElement(): { group: ShapeLike; path: ShapeLike } {
         const two = this.two
-        const prevX = this.x
-        const prevY = this.y
+        // Anchors must be relative to the same (truncated) origin the group
+        // is translated to, or a float origin shifts the whole shape.
+        const prevX = parseInt(String(this.x))
+        const prevY = parseInt(String(this.y))
         const { stroke, linewidth, strokeType, fillType } = this.properties
 
-        const positions = geometryPositions(readGeometry(this.properties))
-        const anchors = positions.map(
-            ([x, y]) => new (Two as ShapeLike).Anchor(x - prevX, y - prevY)
-        )
-
-        const path = new (Two as ShapeLike).Path(anchors, true, false)
+        const geometry = readGeometry(this.properties)
+        const path = isMultiRing(geometry)
+            ? makeRingPath(geometryRings(geometry), prevX, prevY, true)
+            : new (Two as ShapeLike).Path(
+                  geometryPositions(geometry).map(
+                      ([x, y]) =>
+                          new (Two as ShapeLike).Anchor(x - prevX, y - prevY)
+                  ),
+                  true,
+                  false
+              )
         const strokeColor = stroke || '#A32D2D'
         path.stroke = strokeColor
         path.fill = areaFillFor(two, strokeColor, fillType, this.properties)
@@ -40,8 +53,8 @@ export default class AreaFactory extends Main<AreaProperties> {
 
         this.path = path
         const group = two.makeGroup(path)
-        group.translation.x = parseInt(String(prevX))
-        group.translation.y = parseInt(String(prevY))
+        group.translation.x = prevX
+        group.translation.y = prevY
         this.group = group
         return { group: this.group, path }
     }

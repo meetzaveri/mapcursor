@@ -1,10 +1,12 @@
 import { useRef, useState, useEffect } from 'react'
+import { exportBaseAsGeoJson } from '../../utils/geojson/exportGeoJson'
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import routes from '../../routes'
 import { useBaseContext } from '../../views/Base/baseContext'
 import { downloadViewportAsImage } from '../../utils/exportViewport'
 import { exportBaseAsJson } from '../../utils/exportBase'
+import { trackEvent } from '../../utils/analytics'
 import Modal from '../common/modal'
 import Button from '../common/button'
 import ShortcutsModal from './shortcutsModal'
@@ -167,7 +169,12 @@ const MenuDrawer = (): ReactElement => {
         captureBackdrop,
         goToPlace,
         legendPresets,
+        classifications,
         meta,
+        geoJsonEditorOpen,
+        setGeoJsonEditorOpen,
+        showCanvasNotice,
+        canEdit,
     } = useBaseContext()
     const { isMobile } = useMediaQueryUtils()
     const showSearchEntry = isMobile
@@ -227,6 +234,33 @@ const MenuDrawer = (): ReactElement => {
         }
     }
 
+    const handleExportGeoJson = (): void => {
+        setShowExportSubmenu(false)
+        setShowMenu(false)
+        const anchor = readBackdropConfig().mapAnchor
+        if (!anchor) return
+        const records = Object.values(stateRefForComponentStore.current)
+        void meta
+            .exportSet()
+            .then((metaSet) => {
+                const exported = exportBaseAsGeoJson({
+                    components: stateRefForComponentStore.current,
+                    anchor,
+                    metaProperties: metaSet.properties,
+                    metaValues: metaSet.values,
+                })
+                const left = records.length - exported
+                if (exported === 0) {
+                    showCanvasNotice('There are no points, areas, routes or circles to export.')
+                } else if (left > 0) {
+                    showCanvasNotice(
+                        `Exported ${exported} object${exported === 1 ? '' : 's'}. Pencil, text and image objects aren't part of GeoJSON, so ${left} ${left === 1 ? 'was' : 'were'} left out.`
+                    )
+                }
+            })
+            .catch(() => showCanvasNotice('Could not export this map.'))
+    }
+
     const handleExportJson = (): void => {
         const scene = twoJSInstance?.scene
         const viewport = scene
@@ -245,11 +279,18 @@ const MenuDrawer = (): ReactElement => {
                     viewport,
                     readBackdropConfig(),
                     legendPresets,
-                    metaSet
+                    metaSet,
+                    classifications
                 )
             )
         setShowExportSubmenu(false)
         setShowMenu(false)
+    }
+
+    const handleOpenGeoJsonEditor = (): void => {
+        setShowMenu(false)
+        if (!geoJsonEditorOpen) trackEvent('geojson_editor_opened')
+        setGeoJsonEditorOpen(true)
     }
 
     const handleImportJson = (): void => {
@@ -318,7 +359,7 @@ const MenuDrawer = (): ReactElement => {
                                     onClick={handleLegendClick}
                                 >
                                     <LegendIcon />
-                                    <span>Legend</span>
+                                    <span>Data-driven styling</span>
                                 </button>
                                 <div className="h-px bg-border-panel mx-2 mt-1 mb-1" />
                             </>
@@ -384,6 +425,30 @@ const MenuDrawer = (): ReactElement => {
                                 />
                             </svg>
                             <span>Use cases</span>
+                        </Link>
+
+                        <Link
+                            to={routes.docs}
+                            className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                hover:bg-sidebar rounded cursor-pointer no-underline
+                                transition-colors ease-in-out duration-150"
+                            onClick={(): void => setShowMenu(false)}
+                        >
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 14 14"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <path
+                                    d="M7 3.5C5.5 2.5 3.5 2 1.5 2v9c2 0 4 .5 5.5 1.5C8.5 11.5 10.5 11 12.5 11V2C10.5 2 8.5 2.5 7 3.5zM7 3.5v9"
+                                    stroke="currentColor"
+                                    strokeWidth="1.1"
+                                    strokeLinejoin="round"
+                                />
+                            </svg>
+                            <span>Docs</span>
                         </Link>
 
                         <Link
@@ -495,7 +560,7 @@ const MenuDrawer = (): ReactElement => {
                             >
                                 <span className="flex items-center gap-2.5">
                                     <DownloadIcon />
-                                    <span>Export canvas</span>
+                                    <span>Export data</span>
                                 </span>
                                 <ChevronRightIcon
                                     className="w-3.5 h-3.5"
@@ -522,6 +587,15 @@ const MenuDrawer = (): ReactElement => {
                                     </button>
                                     <button
                                         className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                            hover:bg-sidebar rounded cursor-pointer
+                                            transition-colors ease-in-out duration-150"
+                                        style={{ width: 'calc(100% - 8px)' }}
+                                        onClick={handleExportGeoJson}
+                                    >
+                                        <span>Export as GeoJSON</span>
+                                    </button>
+                                    <button
+                                        className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
                                             rounded transition-colors ease-in-out duration-150
                                             disabled:opacity-50 disabled:cursor-default"
                                         style={{ width: 'calc(100% - 8px)' }}
@@ -534,7 +608,7 @@ const MenuDrawer = (): ReactElement => {
                             )}
                         </div>
 
-                        <div className="relative">
+                        <div className="relative" hidden={!canEdit}>
                             <button
                                 className="flex items-center justify-between gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
                                     hover:bg-sidebar rounded cursor-pointer
@@ -547,7 +621,7 @@ const MenuDrawer = (): ReactElement => {
                             >
                                 <span className="flex items-center gap-2.5">
                                     <UploadIcon />
-                                    <span>Import canvas</span>
+                                    <span>Import data</span>
                                 </span>
                                 <ChevronRightIcon
                                     className="w-3.5 h-3.5"
@@ -574,6 +648,15 @@ const MenuDrawer = (): ReactElement => {
                                     </button>
                                     <button
                                         className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                            hover:bg-sidebar rounded cursor-pointer
+                                            transition-colors ease-in-out duration-150"
+                                        style={{ width: 'calc(100% - 8px)' }}
+                                        onClick={handleImportJson}
+                                    >
+                                        <span>Import GeoJSON</span>
+                                    </button>
+                                    <button
+                                        className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
                                             rounded transition-colors ease-in-out duration-150
                                             disabled:opacity-50 disabled:cursor-default"
                                         style={{ width: 'calc(100% - 8px)' }}
@@ -585,6 +668,21 @@ const MenuDrawer = (): ReactElement => {
                                 </div>
                             )}
                         </div>
+
+                        {!isMobile && canEdit && (
+                            <button
+                                className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
+                                    hover:bg-sidebar rounded cursor-pointer
+                                    transition-colors ease-in-out duration-150"
+                                style={{ width: 'calc(100% - 8px)' }}
+                                onClick={handleOpenGeoJsonEditor}
+                            >
+                                <span aria-hidden="true" className="w-4 text-center font-mono text-xs">
+                                    {'{}'}
+                                </span>
+                                <span>Edit as GeoJSON</span>
+                            </button>
+                        )}
 
                         <button
                             className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-ink-mid
@@ -603,18 +701,22 @@ const MenuDrawer = (): ReactElement => {
                             </span>
                         </button>
 
-                        <div className="h-px bg-border-panel mx-2 mt-1 mb-1" />
+                        {canEdit && (
+                            <>
+                                <div className="h-px bg-border-panel mx-2 mt-1 mb-1" />
 
-                        <button
-                            className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-red-500
-                                hover:bg-red-500/10 rounded cursor-pointer
-                                transition-colors ease-in-out duration-150"
-                            style={{ width: 'calc(100% - 8px)' }}
-                            onClick={handleClearClick}
-                        >
-                            <TrashIcon />
-                            <span>Clear canvas</span>
-                        </button>
+                                <button
+                                    className="flex items-center gap-2.5 px-3 py-2 mx-1 text-sm text-red-500
+                                        hover:bg-red-500/10 rounded cursor-pointer
+                                        transition-colors ease-in-out duration-150"
+                                    style={{ width: 'calc(100% - 8px)' }}
+                                    onClick={handleClearClick}
+                                >
+                                    <TrashIcon />
+                                    <span>Clear canvas</span>
+                                </button>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

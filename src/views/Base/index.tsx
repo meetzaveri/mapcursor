@@ -24,7 +24,7 @@ const BaseViewContainer: React.FC<BaseProps> = (props) => {
         rememberMapPath(pathname)
     }, [pathname])
 
-    const { loading, data } = useQuery(GET_COMPONENTS_FOR_BASE_QUERY, {
+    const { loading, data, error } = useQuery(GET_COMPONENTS_FOR_BASE_QUERY, {
         variables: { baseId: baseIdFromUrl ?? '' },
         fetchPolicy: 'cache-first',
         skip: !isPersisted,
@@ -45,7 +45,15 @@ const BaseViewContainer: React.FC<BaseProps> = (props) => {
     return (
         <Suspense fallback={<MapcursorLoader />}>
             <ErrorBoundary>
-                <BaseViewPage {...props} serverBaseConfig={serverBaseConfig} />
+                {/* Caveat: the canvas captures its write functions once, on
+                    mount, so what the user may do has to be settled by then. */}
+                <BaseViewPage
+                    key={data?.base ? 'loaded' : 'empty'}
+                    {...props}
+                    serverBaseConfig={serverBaseConfig}
+                    serverBase={data?.base}
+                    loadFailed={!!error}
+                />
             </ErrorBoundary>
         </Suspense>
     )

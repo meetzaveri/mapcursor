@@ -3,11 +3,15 @@ import type { ReactElement } from 'react'
 import { useBaseContext } from '../../views/Base/baseContext'
 
 import AreaFactory from '../../factory/area'
+import { applyEvenOddFill } from '../../factory/ringPath'
+import { isMultiRing, readGeometry } from '../../utils/geometry'
+import { overlayOf } from '../../utils/classification/styleOverlay'
+import { paintElement } from '../../utils/elementPaint'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
 import { applyStrokeDashes } from '../../utils/strokeDashes'
+import { scheduleRender } from '../../utils/renderScheduler'
 import {
     attachVertexHandles,
-    setVertexHandlesVisible,
     applyRevertedVertices,
     VERTEX_PATH_REVERTED_EVENT,
 } from '../utils/vertexHandles'
@@ -33,7 +37,7 @@ function Area(props: ElementProps): ReactElement {
 
     const groupRef = useRef<ShapeLike>(null)
     const shapeRef = useRef<ShapeLike>(null)
-    const handlesRef = useRef<ShapeLike[]>([])
+    const handlesRef = useRef<VertexHandles | null>(null)
 
     const zuiRef = useRef<ShapeLike>(zuiInBase)
     const persistRef = useRef(updateComponentBulkPropertiesInLocalStore)
@@ -55,13 +59,13 @@ function Area(props: ElementProps): ReactElement {
     useEffect(() => {
         const prevX = props.x
         const prevY = props.y
-        let vertexHandles: VertexHandles | null = null
 
         const elementFactory = new AreaFactory(two, prevX, prevY, {
             ...props,
         })
         const { group, path } = elementFactory.createElement()
         group.elementData = { ...props.itemData, ...props }
+        const multiRing = isMultiRing(readGeometry(props))
 
         if (props.parentGroup) {
             const parentGroup = props.parentGroup
@@ -69,21 +73,19 @@ function Area(props: ElementProps): ReactElement {
             path.translation.y = props.properties.y
             parentGroup.add(path)
             two.update()
+            if (multiRing) applyEvenOddFill(path)
         } else {
             groupRef.current = group
             shapeRef.current = path
 
             const initialScale =
                 (zuiInBase as ShapeLike)?.zui?.scale ?? two?.scene?.scale
-            if (initialScale) {
-                path.linewidth =
-                    baseLinewidth * computeCounterScale(initialScale, resist)
-            }
-            applyStrokeDashes(path, props.strokeType, initialScale ?? 1)
+            paintElement(two, group, group.elementData, initialScale ?? 1)
 
             two.update()
+            if (multiRing) applyEvenOddFill(path)
 
-            vertexHandles = attachVertexHandles({
+            handlesRef.current = attachVertexHandles({
                 two,
                 group,
                 path,
@@ -94,7 +96,6 @@ function Area(props: ElementProps): ReactElement {
                 groupRef,
                 pathRef: shapeRef,
             })
-            handlesRef.current = vertexHandles.handles
 
             const groupEl = document.getElementById(group.id)
             if (groupEl) {
@@ -108,7 +109,8 @@ function Area(props: ElementProps): ReactElement {
         }
 
         return (): void => {
-            vertexHandles?.destroy()
+            handlesRef.current?.destroy()
+            handlesRef.current = null
             two.remove(group)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,14 +123,20 @@ function Area(props: ElementProps): ReactElement {
             if (!group || !path) return
             const scale = (e as CustomEvent<{ scale: number }>).detail?.scale
             if (!scale) return
-            const base = group.elementData?.linewidth ?? baseLinewidth
+            const styles = overlayOf(group.elementData?.id)?.styles
+            const base =
+                (styles?.strokeWidth as number | undefined) ??
+                group.elementData?.linewidth ??
+                baseLinewidth
             path.linewidth = base * computeCounterScale(scale, resist)
             applyStrokeDashes(
                 path,
-                group.elementData?.strokeType ?? props.strokeType,
+                (styles?.strokeType as string | undefined) ??
+                    group.elementData?.strokeType ??
+                    props.strokeType,
                 scale
             )
-            two.update()
+            scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoom as EventListener)
         return (): void => {
@@ -142,7 +150,7 @@ function Area(props: ElementProps): ReactElement {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const selectedId = (selectedComponent as any)?.group?.id
         const isSelected = selectedId != null && selectedId === group.id
-        setVertexHandlesVisible(handlesRef.current, isSelected, two)
+        handlesRef.current?.setVisible(isSelected)
     }, [selectedComponent, two])
 
     useEffect(() => {

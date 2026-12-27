@@ -10,6 +10,7 @@ interface MetaPropertyRowProps {
     property: MetaProperty
     value: MetaValue
     objectNoun: string
+    readOnly?: boolean
     onSave: (draft: MetaDraft) => Promise<string | null>
     onRemove: () => void
     onRename: () => void
@@ -57,6 +58,7 @@ export default function MetaPropertyRow({
     property,
     value,
     objectNoun,
+    readOnly = false,
     onSave,
     onRemove,
     onRename,
@@ -95,7 +97,7 @@ export default function MetaPropertyRow({
                 <div className="min-w-0 text-[11px] font-medium text-ink-muted truncate">
                     {property.name}
                 </div>
-                {!editing && (
+                {!editing && !readOnly && (
                     <div
                         className="flex items-center shrink-0 opacity-0
                             group-hover:opacity-100 focus-within:opacity-100
@@ -165,6 +167,10 @@ export default function MetaPropertyRow({
                         value={value.value}
                         onOpenImage={onOpenImage}
                     />
+                </div>
+            ) : readOnly ? (
+                <div className="mt-0.5 py-0.5">
+                    <MetaValueView type={property.type} value={value.value} />
                 </div>
             ) : (
                 <div

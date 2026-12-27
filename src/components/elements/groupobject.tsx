@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import Two from 'two.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const DISC_TYPES: ReadonlySet<string> = new Set(['point', 'circle'])
 const factoryModules: Record<string, () => Promise<any>> = import.meta.glob(
     '../../factory/*.ts'
 )
@@ -20,25 +21,19 @@ import {
     VERTEX_PATH_REVERTED_EVENT,
 } from '../utils/vertexHandles'
 import { elementOnBlurHandler } from '../../utils/misc'
+import { scheduleRender } from '../../utils/renderScheduler'
 import {
     updateX1Y1Vertices,
     updateX2Y2Vertices,
 } from '../../utils/updateVertices'
 import {
-    componentTypes,
     isStandaloneTextType,
 } from '../../constants/misc'
-import {
-    buildCircleLabel,
-    circleLabelColorOf,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-    circleLabelOf,
-} from '../../factory/circleLabel'
 import {
     applyCounterScaleToCopies,
     applyCounterScaleToCopy,
 } from '../../utils/counterScale'
+import { paintElement } from '../../utils/elementPaint'
 import {
     geometryPositions,
     readGeometry,
@@ -55,7 +50,6 @@ import {
     applyShapeText,
     getGroupFill,
     layoutStandaloneText,
-    readOpacity,
     groupOpacityOf,
     focusSvgElement,
 } from '../../utils/canvasUtils'
@@ -355,7 +349,7 @@ function GroupedObjectWrapper(props: ElementProps): ReactElement {
             selectorInstance.setScale(detail.scale)
             sizeHandlesRef.current?.(detail.scale)
             applyCounterScaleToCopies(groupInstance, detail.scale)
-            two.update()
+            scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoomChanged)
         return (): void =>
@@ -388,7 +382,9 @@ function GroupedObjectWrapper(props: ElementProps): ReactElement {
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const loaders = props.children.map((item: any) => {
-            const factoryKey = `../../factory/${item.componentType}.ts`
+            const factoryName =
+                DISC_TYPES.has(item.componentType) ? 'disc' : item.componentType
+            const factoryKey = `../../factory/${factoryName}.ts`
             const loader = factoryModules[factoryKey]
             return typeof loader === 'function'
                 ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -408,7 +404,7 @@ function GroupedObjectWrapper(props: ElementProps): ReactElement {
                 coreObject.translation.x = parseInt(String(item.x))
                 coreObject.translation.y = parseInt(String(item.y))
                 coreObject.opacity =
-                    item.componentType === 'area' ? 1 : readOpacity(item)
+                    groupOpacityOf(item)
 
                 if (isStandaloneTextType(item.componentType)) {
                     const textProps = readProperties(item)
@@ -431,18 +427,14 @@ function GroupedObjectWrapper(props: ElementProps): ReactElement {
                     )
                 }
 
-                if (item.componentType === componentTypes.circle) {
-                    buildCircleLabel(two, coreObject, {
-                        text: circleLabelOf(item),
-                        fontFamily: circleLabelFontFamilyOf(item),
-                        fontSize: circleLabelFontSizeOf(item),
-                        color: circleLabelColorOf(item),
-                        width: item.width || 100,
-                    })
-                }
-
                 coreObject.elementData = item
                 applyCounterScaleToCopy(
+                    coreObject,
+                    item,
+                    (zuiInBase as ShapeLike)?.zui?.scale ?? two?.scene?.scale
+                )
+                paintElement(
+                    two,
                     coreObject,
                     item,
                     (zuiInBase as ShapeLike)?.zui?.scale ?? two?.scene?.scale

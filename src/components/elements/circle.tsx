@@ -2,22 +2,20 @@ import React, { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
 import { useBaseContext } from '../../views/Base/baseContext'
 
-import CircleFactory from '../../factory/circle'
+import DiscFactory from '../../factory/disc'
 import { readOpacity } from '../../utils/canvasUtils'
+import { withOverlay } from '../../utils/classification/styleOverlay'
+import { paintElement } from '../../utils/elementPaint'
 import { scheduleRender } from '../../utils/renderScheduler'
 import {
-    componentTypes,
     FONTS_LOADED_EVENT,
 } from '../../constants/misc'
-import { circleLabelScale } from '../../utils/counterScale'
+import { circleLabelScale, scaleCircleParts } from '../../utils/counterScale'
 import {
     buildCircleLabel,
-    circleLabelColorOf,
-    circleLabelFontFamilyOf,
-    circleLabelFontSizeOf,
-    circleLabelOf,
+    circleLabelOptions,
     getCircleLabelGroup,
-} from '../../factory/circleLabel'
+} from '../../factory/discLabel'
 import {
     editorIdFor,
     openCircleLabelEditor,
@@ -47,12 +45,11 @@ function Circle(props: ElementProps): ReactElement {
         const prevX = props.x
         const prevY = props.y
 
-        const elementFactory = new CircleFactory(two, prevX, prevY, {
+        const elementFactory = new DiscFactory(two, prevX, prevY, {
             ...props,
         })
-        const { group, circle } = elementFactory.createElement()
+        const { group, disc: circle } = elementFactory.createElement()
         group.elementData = { ...props.itemData, ...props }
-        const opacityValue = readOpacity(props)
 
         const openEditor = (): void => {
             const group = groupRef.current
@@ -71,7 +68,7 @@ function Circle(props: ElementProps): ReactElement {
 
         if (props.parentGroup) {
             const parentGroup = props.parentGroup
-            circle.opacity = opacityValue
+            circle.opacity = readOpacity(props)
             circle.translation.x = props.properties.x
             circle.translation.y = props.properties.y
             parentGroup.add(circle)
@@ -79,25 +76,17 @@ function Circle(props: ElementProps): ReactElement {
         } else {
             groupRef.current = group
             shapeRef.current = circle
-            group.children.unshift(circle)
 
             const initialScale =
                 (zuiInBase as ShapeLike)?.zui?.scale ?? two?.scene?.scale
 
-            circle.opacity = opacityValue
-
             const record = group.elementData
-            const label = buildCircleLabel(two, group, {
-                text: circleLabelOf(record),
-                fontFamily: circleLabelFontFamilyOf(record),
-                fontSize: circleLabelFontSizeOf(record),
-                color: circleLabelColorOf(record),
-                width: props.width || circle.width || 100,
-            })
+            const label = getCircleLabelGroup(group)
             labelRef.current = label
             if (label) {
                 label.scale = circleLabelScale(record, initialScale)
             }
+            paintElement(two, group, record, initialScale ?? 1)
 
             scheduleRender(two, () => {
                 const groupEl = document.getElementById(group.id)
@@ -135,13 +124,11 @@ function Circle(props: ElementProps): ReactElement {
         const shapeInstance = shapeRef.current
         if (!groupInstance || !shapeInstance) return
         const record = groupInstance.elementData ?? props
-        labelRef.current = buildCircleLabel(two, groupInstance, {
-            text: circleLabelOf(record),
-            fontFamily: circleLabelFontFamilyOf(record),
-            fontSize: circleLabelFontSizeOf(record),
-            color: circleLabelColorOf(record),
-            width: props.width || shapeInstance.width || 100,
-        })
+        labelRef.current = buildCircleLabel(
+            two,
+            groupInstance,
+            circleLabelOptions(record)
+        )
         scheduleRender(two)
     }
 
@@ -156,6 +143,7 @@ function Circle(props: ElementProps): ReactElement {
         shapeInstance.height = props.height || shapeInstance.height
         shapeInstance.fill = props.fill || shapeInstance.fill
         rebuildLabel()
+        paintElement(two, groupInstance, groupInstance.elementData)
     }, [props.x, props.y, props.fill, props.width, props.height, two])
 
     const rebuildLabelRef = useRef<() => void>(rebuildLabel)
@@ -175,9 +163,10 @@ function Circle(props: ElementProps): ReactElement {
             if (!group) return
             const scale = (e as CustomEvent<{ scale: number }>).detail?.scale
             if (!scale) return
+            const record = group.elementData ?? props
             const label = labelRef.current ?? getCircleLabelGroup(group)
-            if (!label) return
-            label.scale = circleLabelScale(group.elementData ?? props, scale)
+            if (label) label.scale = circleLabelScale(record, scale)
+            scaleCircleParts(group, withOverlay(record), scale)
             scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoom as EventListener)

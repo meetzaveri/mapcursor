@@ -15,14 +15,21 @@ export default function LegendPanelModal({
     open,
     onClose,
 }: LegendPanelModalProps): ReactElement {
-    const { legendPresets, legendPresetCounts, deleteLegendPreset } =
-        useBaseContext()
+    const {
+        legendPresets,
+        legendPresetCounts,
+        deleteLegendPreset,
+        ruleWizard,
+    } = useBaseContext()
     const wizard = useLegendWizard()
     const { isMobile } = useMediaQueryUtils()
 
     return (
         <>
-            <Modal open={open && !wizard.wizardOpen} onClose={onClose}>
+            <Modal
+                open={open && !wizard.wizardOpen && !ruleWizard.open}
+                onClose={onClose}
+            >
                 <div
                     style={{
                         minWidth: 'min(320px, calc(100vw - 96px))',
@@ -30,10 +37,10 @@ export default function LegendPanelModal({
                     }}
                 >
                     <h2 className="text-base font-semibold text-ink mb-1">
-                        Legend
+                        Data-driven styling
                     </h2>
                     <p className="text-xs text-ink-muted mb-3">
-                        What the colours on this map mean.
+                        Style objects by their data, or with a saved look.
                     </p>
                     <div className="border border-border-panel rounded-card overflow-hidden">
                         <LegendList

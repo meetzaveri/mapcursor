@@ -1,17 +1,11 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 
 import { useBaseContext } from '../../views/Base/baseContext'
-import { useMediaQueryUtils } from '../../constants/exportHooks'
 import PresetPreview from './presetPreview'
 import type { LegendPreset } from '../../types/legend'
 import { setArmedPreset } from '../../utils/armedLegendPreset'
 import { readLegendPresetTarget } from '../../utils/legendPresetTarget'
-
-const TOOLBAR_BOTTOM = 54
-
-export const PRESET_CHIPS_ID = 'mc-preset-chips'
 
 interface ChipProps {
     label: string
@@ -96,54 +90,6 @@ export function PresetChipRow(): ReactElement | null {
                     No presets for this yet
                 </span>
             )}
-        </div>
-    )
-}
-
-export default function PresetChips(): ReactElement | null {
-    const { selectedComponent, currentElement, isElementDragging } =
-        useBaseContext()
-    const { isMobile } = useMediaQueryUtils()
-
-    if (isMobile) return null
-
-    const target = isElementDragging
-        ? null
-        : readLegendPresetTarget(selectedComponent, currentElement)
-
-    return (
-        <div
-            className="fixed pointer-events-none"
-            style={{
-                top: `${TOOLBAR_BOTTOM}px`,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 10,
-            }}
-        >
-            <AnimatePresence initial={false}>
-                {target && (
-                    <motion.div
-                        id={PRESET_CHIPS_ID}
-                        initial={{ opacity: 0, height: 0, y: -8 }}
-                        animate={{ opacity: 1, height: 'auto', y: 0 }}
-                        exit={{ opacity: 0, height: 0, y: -8 }}
-                        transition={{ duration: 0.18, ease: 'easeOut' }}
-                        className="overflow-hidden pointer-events-auto"
-                    >
-                        <div
-                            className="bg-card-bg border border-border-panel shadow-panel
-                                rounded-card flex items-center px-2 py-1 mt-1
-                                max-w-[min(680px,calc(100vw-40px))]"
-                        >
-                            <span className="text-xs text-ink-muted pr-2 shrink-0">
-                                Legend
-                            </span>
-                            <PresetChipRow />
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
         </div>
     )
 }

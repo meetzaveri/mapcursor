@@ -22,12 +22,12 @@ Two disjoint sets, and they must not be unified:
   counter-scale is 1 and it scales with the map like the ground under it. It
   is not zoom-resistant and has no switch; a per-record `properties.resist`
   would still override it.
-- **`circle` is in neither set.** A radius map is borderless (`CIRCLE_DEFAULTS`
-  seeds `linewidth: 0`, and nothing offers a width for it), so there is no stroke
-  to hold steady, and its disc marks a real-world radius so its geometry stays
-  world-glued. Only its LABEL carries a scale of its own (`circleLabelScale`,
-  below). `applyCounterScaleToCopy` still lets a circle through for exactly
-  that reason, and skips the ellipse.
+- **`circle` is in neither set.** Its disc marks a real-world radius, so its
+  geometry stays world-glued. Three parts carry a scale of their own, all set by
+  `scaleCircleParts`: the border (`borderWidth`, absent = borderless) and the
+  icon hold their screen size, and the LABEL follows `circleLabelScale` (below).
+  `linewidth` stays 0 on a circle; its border never reads that column.
+  `applyCounterScaleToCopy` lets a circle through for exactly those parts.
 
 ## Two inputs, not interchangeable
 
@@ -50,7 +50,7 @@ Without the stamp an 18-unit label drawn at z8 would be a fraction of a pixel.
 A circle with no stamp (drawn before it existed) keeps the old `TEXT_RESIST`
 caption model, so maps that already exist don't change. A radius map has no
 switch, and the `zoomResistant` column is ignored for it. The disc itself never
-scales: it is borderless, and its geometry is the data. For `text` the body and
+scales: its geometry is the data. For `text` the body and
 the label are the same thing, so `resolveResist` does read the column there.
 
 ## Flipping the switch never moves the label

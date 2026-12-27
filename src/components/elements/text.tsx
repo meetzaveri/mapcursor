@@ -24,6 +24,7 @@ import {
     TEXT_EDIT_START_EVENT,
 } from '../../constants/misc'
 import { computeCounterScale, resolveResist } from '../../utils/counterScale'
+import { scheduleRender } from '../../utils/renderScheduler'
 import { readProperties, setProperties } from '../../utils/geometry'
 import { isPanMode } from '../../utils/drawModeUtils'
 import { pathHitsSelectionChrome } from '../../utils/canvasChrome'
@@ -657,7 +658,7 @@ function Text(props: ElementProps): ReactElement {
             if (!scale) return
             group.scale = computeCounterScale(scale, resistRef.current)
             selectorRef.current?.setScale(scale * group.scale)
-            two.update()
+            scheduleRender(two)
         }
         window.addEventListener('zoomChanged', onZoom as EventListener)
         return (): void => {

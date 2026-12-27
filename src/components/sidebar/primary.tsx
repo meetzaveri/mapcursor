@@ -78,6 +78,7 @@ const PrimarySidebar = ({ chromeShown }: PrimarySidebarProps): ReactElement => {
         defaultStrokeColor,
         defaultTextFontFamily,
         defaultTextSize,
+        canEdit,
     } = useBaseContext()
     const [hintText, setHintText] = useState(
         'Click anywhere to place element there.'
@@ -502,14 +503,16 @@ const PrimarySidebar = ({ chromeShown }: PrimarySidebarProps): ReactElement => {
             <ChromeReveal shown={chromeShown} order={1}>
                 <PlaceSearch />
             </ChromeReveal>
-            <ChromeReveal
-                shown={chromeShown}
-                order={2}
-                from={isMobile ? 'bottom' : 'top'}
-                deep
-            >
-                <ShapesToolbar addElement={addElement} />
-            </ChromeReveal>
+            {canEdit && (
+                <ChromeReveal
+                    shown={chromeShown}
+                    order={2}
+                    from={isMobile ? 'bottom' : 'top'}
+                    deep
+                >
+                    <ShapesToolbar addElement={addElement} />
+                </ChromeReveal>
+            )}
             <div
                 id="show-click-anywhere-btn"
                 className="fixed w-full flex justify-center top-0 opacity-0
@@ -523,8 +526,12 @@ const PrimarySidebar = ({ chromeShown }: PrimarySidebarProps): ReactElement => {
                     </div>
                 </div>
             </div>
-            <ToolHint />
-            <TextZoomHint />
+            {canEdit && (
+                <>
+                    <ToolHint />
+                    <TextZoomHint />
+                </>
+            )}
             <div className="absolute top-2 right-1rem flex items-center px-2 gap-1">
                 <div
                     id="show-saving-loader"

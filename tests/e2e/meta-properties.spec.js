@@ -209,7 +209,7 @@ test.describe('meta properties panel', () => {
     }) => {
         await openSeeded(page)
         await selectPoint(page)
-        await addProperty(page, { name: 'Rating', type: 'Number', value: '4.5' })
+        await addProperty(page, { name: 'Rating', type: 'Whole number', value: '4.5' })
         await saveWizard(page)
         await expect(page.locator(PANEL)).toContainText('Enter a whole number.')
         expect(await propertyNames(page)).toEqual([])
@@ -292,7 +292,7 @@ test.describe('meta properties panel', () => {
         await expect.poll(() => rows(page)).toEqual(['Quantity=12'])
 
         await rowAction(page, 'Change type')
-        await page.locator(DIALOG).getByRole('radio', { name: 'Number' }).click()
+        await page.locator(DIALOG).getByRole('radio', { name: 'Whole number' }).click()
         await expect(page.locator(DIALOG)).toContainText('1 value will be converted.')
         await page.locator(DIALOG).getByRole('button', { name: 'Change type' }).click()
         await expect.poll(() => propertyNames(page)).toEqual(['Quantity:integer'])
@@ -422,7 +422,7 @@ test.describe('meta properties panel', () => {
 
         await page.mouse.click(1000, 250)
         await page.click('[title="Menu"]')
-        await page.getByText('Export canvas').click()
+        await page.getByText('Export data').click()
         const [download] = await Promise.all([
             page.waitForEvent('download'),
             page.getByText('Export as JSON').click(),

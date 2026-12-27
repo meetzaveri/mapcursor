@@ -140,7 +140,12 @@ Top-level page views/routes.
   components kept reading the old one, and they'd throw "useBaseContext must be
   called inside <Board />". Don't move it back),
   `index.tsx`, `errorBoundary.tsx`
-- **`Home/`**, **`Support/`**, **`Privacy/`** — marketing and static pages
+- **`Home/`**, **`Support/`**, **`Privacy/`**, **`UseCases/`** — marketing and
+  static pages
+- **`Docs/`** — the `/docs` guides, listed in `docs.ts`. Everything past
+  `index.tsx` is lazy, so don't import from it elsewhere. The style reference is
+  generated from `RULE_STYLES`. Changing how rules, properties or presets behave
+  means updating the guide, and a new guide goes in `public/sitemap.xml` too
 
 ### `/src/components`
 
@@ -160,7 +165,8 @@ Top-level page views/routes.
     - `shapesToolbar.tsx`, `menuDrawer.tsx`, `placeSearch.tsx` /
       `placeSearchModal.tsx`, `mobileDeleteButton.tsx`, `mobileTextControls.tsx`,
       `shareLinkPopup.tsx`, `shortcutsModal.tsx`, `userDetailsPopup.tsx`
-- **`legend/`** — the legend presets UI (panel, wizard, chips, preview)
+- **`legend/`** — the "Data-driven styling" panel: rules that style by a meta
+  property (list, wizard, preview) and legend presets (wizard, chips, preview)
 - **`metaProperties/`** — the meta properties panel (card under the
   legend on desktop, sheet on mobile), its add-property wizard, value fields and
   dialogs. Clicks inside it don't deselect the object: `utils/canvasChrome.ts`
@@ -194,7 +200,7 @@ The map backdrop.
 ### `/src/factory`
 
 One factory per element component, generating its template definition:
-`point.ts`, `circle.ts`, `circleLabel.ts`, `area.ts`, `route.ts`, `pencil.ts`,
+`disc.ts` (points and radius maps, told apart by `discSpecOf`), `discLabel.ts`, `area.ts`, `route.ts`, `pencil.ts`,
 `text.ts`, `image.ts`, plus `main.ts` (the dispatcher).
 
 ### `/src/hooks`
@@ -296,7 +302,7 @@ rather than duplicating it here.
 - **Canvas Rendering**: Two.js (custom DOM-level event handling; see Stale Closure section)
 - **Map**: maplibre-gl (^5.24) — needs `canvasContextAttributes: { preserveDrawingBuffer: true }` or PNG export captures a blank backdrop
 - **State Management**: React Context (BaseContext) + local component state
-- **Backend**: GraphQL (Hasura) with codegen via `yarn codegen` → `src/schema/generated.ts` (never hand-edit). Tables: `bases.base` (the workspace), `components.component` (its elements), `legends.preset`, and `meta.property` / `meta."propertyValue"` (meta properties). **Never build a `gql` document with `${...}` interpolation**: codegen reads the templates statically, silently skips the whole file, and drops every operation type in it. After `yarn codegen`, check no existing export disappeared from `generated.ts`.
+- **Backend**: GraphQL (Hasura) with codegen via `yarn codegen` → `src/schema/generated.ts` (never hand-edit). Tables: `bases.base` (the workspace), `bases.access` (who can view or edit it), `components.component` (its elements), `legends.preset`, and `meta.property` / `meta."propertyValue"` (meta properties). **Never build a `gql` document with `${...}` interpolation**: codegen reads the templates statically, silently skips the whole file, and drops every operation type in it. After `yarn codegen`, check no existing export disappeared from `generated.ts`.
 - **GraphQL Client**: Apollo Client
 - **Error reporting**: @sentry/react
 - **Animation**: framer-motion
@@ -369,6 +375,8 @@ rather than adding its content here:
 - `canvas-invariants.md` — cross-file rules for selection, input, geometry,
   deletion and the move-drag fast path. Read before touching `newCanvas.tsx`.
 - `zoom-resistance.md` — how elements counter-scale against the camera
+- `sharing-access.md` — who can view or edit a shared base. Read before adding a
+  table that belongs to a base, or a write function on `BaseContext`
 - `undo-history.md` — the undo/redo stacks, `recordToHistoryLog`, and
   `undoLastAction()` as the canonical rollback for any failed mutation
 - `viewport.md` — what tx/ty/scale mean; how the camera persists
@@ -376,5 +384,7 @@ rather than adding its content here:
 - `responsive-design.md` — Tailwind responsive prefixes vs `useMediaQueryUtils`
 - `font-guide.md` — the font system and usage rules per area
 - `geo-objects-plan.md` — original plan for point/area/route (partly historical)
+- `data-driven-rules.md` — rules that style objects by a meta property, painted
+  over the record and never saved to it. Read before setting a style on a shape.
 - `meta-properties.md` — base-wide meta properties, image assets shared with
   image elements, and the orphaned-value sweep (planned)
