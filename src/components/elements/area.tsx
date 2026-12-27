@@ -1,4 +1,6 @@
 import React, { useEffect, useRef } from 'react'
+import { attachSelectionOutline } from '../utils/selectionOutline'
+import type { SelectionOutline } from '../utils/selectionOutline'
 import type { ReactElement } from 'react'
 import { useBaseContext } from '../../views/Base/baseContext'
 
@@ -40,6 +42,7 @@ function Area(props: ElementProps): ReactElement {
     const groupRef = useRef<ShapeLike>(null)
     const shapeRef = useRef<ShapeLike>(null)
     const handlesRef = useRef<ShapeLike[]>([])
+    const outlineRef = useRef<SelectionOutline | null>(null)
 
     const zuiRef = useRef<ShapeLike>(zuiInBase)
     const persistRef = useRef(updateComponentBulkPropertiesInLocalStore)
@@ -105,6 +108,13 @@ function Area(props: ElementProps): ReactElement {
                     pathRef: shapeRef,
                 })
                 handlesRef.current = vertexHandles.handles
+            } else {
+                outlineRef.current = attachSelectionOutline({
+                    two,
+                    path,
+                    componentId: props.id,
+                    zuiRef,
+                })
             }
 
             const groupEl = document.getElementById(group.id)
@@ -120,6 +130,8 @@ function Area(props: ElementProps): ReactElement {
 
         return (): void => {
             vertexHandles?.destroy()
+            outlineRef.current?.destroy()
+            outlineRef.current = null
             two.remove(group)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,6 +166,7 @@ function Area(props: ElementProps): ReactElement {
         const selectedId = (selectedComponent as any)?.group?.id
         const isSelected = selectedId != null && selectedId === group.id
         setVertexHandlesVisible(handlesRef.current, isSelected, two)
+        outlineRef.current?.setVisible(isSelected)
     }, [selectedComponent, two])
 
     useEffect(() => {

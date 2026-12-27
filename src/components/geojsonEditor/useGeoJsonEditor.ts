@@ -14,6 +14,9 @@ export const APPLY_DELAY_MS = 700
 const MAP_SYNC_DELAY_MS = 250
 
 export type EditorStatus = 'synced' | 'pending' | 'error'
+export type HistoryAction = 'undo' | 'redo'
+
+const BUSY_FALLBACK_MS = 1500
 
 export interface GeoJsonEditorState {
     text: string
@@ -22,6 +25,9 @@ export interface GeoJsonEditorState {
     featureCount: number
     onChange: (next: string) => void
     discardEdits: () => void
+    undo: () => void
+    redo: () => void
+    busy: HistoryAction | null
 }
 
 const sameJson = (a: string, b: string): boolean => {
@@ -38,31 +44,39 @@ export function useGeoJsonEditor(
     open: boolean,
     textareaRef: React.RefObject<HTMLTextAreaElement | null>
 ): GeoJsonEditorState {
-    const { baseId, componentStore, meta, readMapAnchor, commitBatch } =
-        useBaseContext()
+    const {
+        baseId,
+        componentStore,
+        meta,
+        readMapAnchor,
+        commitBatch,
+        undoLastAction,
+        redoLastAction,
+        historyLogRef,
+        bucketLogRef,
+    } = useBaseContext()
 
     const [text, setText] = useState('')
     const [status, setStatus] = useState<EditorStatus>('synced')
     const [error, setError] = useState<string | null>(null)
     const [featureCount, setFeatureCount] = useState(0)
+    const [busy, setBusy] = useState<HistoryAction | null>(null)
+    const busyTimer = useRef<number | null>(null)
     const textRef = useRef('')
     const dirtyRef = useRef(false)
     const mapTextRef = useRef('')
     const applyTimer = useRef<number | null>(null)
-    const latest = useRef({
+    const live = {
         componentStore,
         meta,
         readMapAnchor,
         commitBatch,
         baseId,
-    })
-    latest.current = {
-        componentStore,
-        meta,
-        readMapAnchor,
-        commitBatch,
-        baseId,
+        undoLastAction,
+        redoLastAction,
     }
+    const latest = useRef(live)
+    latest.current = live
 
     const writeText = useCallback(
         (next: string): void => {
@@ -98,6 +112,7 @@ export function useGeoJsonEditor(
             })
             const next = formatGeoJson(fc)
             mapTextRef.current = next
+            setBusy(null)
             if (dirtyRef.current) return
             setFeatureCount(fc.features.length)
             if (!sameJson(next, textRef.current)) writeText(next)
@@ -183,9 +198,45 @@ export function useGeoJsonEditor(
         setError(null)
     }, [writeText])
 
+    // The text is held read-only until the map's change comes back as text;
+    // the timer covers a change that does not alter the text.
+    const runHistory = useCallback(
+        (action: HistoryAction): void => {
+            if (busy) return
+            const log = action === 'undo' ? historyLogRef : bucketLogRef
+            if (log.current.length === 0) return
+            setBusy(action)
+            if (busyTimer.current) window.clearTimeout(busyTimer.current)
+            busyTimer.current = window.setTimeout(
+                () => setBusy(null),
+                BUSY_FALLBACK_MS
+            )
+            if (action === 'undo') latest.current.undoLastAction()
+            else latest.current.redoLastAction()
+        },
+        [busy, historyLogRef, bucketLogRef]
+    )
+
+    // The textarea's own undo stack is wiped whenever the map rewrites the
+    // text, so undo here is the map's undo. Typing not yet applied is
+    // dropped first: it is the newest change and not in the map's history.
+    const undo = useCallback((): void => {
+        if (dirtyRef.current) {
+            discardEdits()
+            return
+        }
+        runHistory('undo')
+    }, [discardEdits, runHistory])
+
+    const redo = useCallback((): void => {
+        if (dirtyRef.current) return
+        runHistory('redo')
+    }, [runHistory])
+
     useEffect(
         () => (): void => {
             if (applyTimer.current) window.clearTimeout(applyTimer.current)
+            if (busyTimer.current) window.clearTimeout(busyTimer.current)
         },
         []
     )
@@ -193,9 +244,20 @@ export function useGeoJsonEditor(
     useEffect(() => {
         if (open) return
         dirtyRef.current = false
+        setBusy(null)
         setStatus('synced')
         setError(null)
     }, [open])
 
-    return { text, status, error, featureCount, onChange, discardEdits }
+    return {
+        text,
+        status,
+        error,
+        featureCount,
+        onChange,
+        discardEdits,
+        undo,
+        redo,
+        busy,
+    }
 }

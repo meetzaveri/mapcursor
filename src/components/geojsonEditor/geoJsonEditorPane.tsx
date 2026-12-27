@@ -1,4 +1,6 @@
 import { useRef } from 'react'
+import HistoryBusyOverlay from './historyBusyOverlay'
+import { historyKeyAction } from './historyKeys'
 import type { ReactElement } from 'react'
 
 import { GEOJSON_EDITOR_ID } from '../../utils/canvasChrome'
@@ -96,17 +98,31 @@ export default function GeoJsonEditorPane({
                 </div>
             )}
 
-            <textarea
-                ref={textareaRef}
-                aria-label="GeoJSON"
-                value={editor.text}
-                onChange={(e): void => editor.onChange(e.target.value)}
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                wrap="off"
-                className="flex-1 min-h-0 w-full resize-none p-3 font-mono text-xs leading-5 text-ink bg-card-bg focus:outline-none"
-            />
+            <div className="relative flex-1 min-h-0 flex">
+                <textarea
+                    ref={textareaRef}
+                    readOnly={editor.busy !== null}
+                    aria-busy={editor.busy !== null}
+                    aria-label="GeoJSON"
+                    value={editor.text}
+                    onChange={(e): void => editor.onChange(e.target.value)}
+                    onKeyDown={(e): void => {
+                        const action = historyKeyAction(e)
+                        if (!action) return
+                        e.preventDefault()
+                        e.stopPropagation()
+                        if (editor.busy) return
+                        if (action === 'undo') editor.undo()
+                        else editor.redo()
+                    }}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    wrap="off"
+                    className="flex-1 min-h-0 w-full resize-none p-3 font-mono text-xs leading-5 text-ink bg-card-bg focus:outline-none"
+                />
+                {editor.busy && <HistoryBusyOverlay action={editor.busy} />}
+            </div>
 
             <footer className="px-3 py-2 text-[11px] text-ink-muted border-t border-border-panel">
                 {editor.featureCount} feature

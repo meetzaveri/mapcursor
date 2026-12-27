@@ -113,6 +113,31 @@ async function openEditor(page) {
 
 const readText = async (area) => JSON.parse(await area.inputValue())
 
+// The overlay lasts a few hundred ms, so it is recorded as it appears
+// rather than polled for.
+const watchOverlay = (page) =>
+    page.evaluate(() => {
+        window.__overlaySeen = []
+        window.__overlayObserver?.disconnect()
+        const obs = new MutationObserver((records) => {
+            for (const r of records) {
+                r.addedNodes.forEach((n) => {
+                    if (n.dataset?.testid !== 'geojson-history-busy') return
+                    window.__overlaySeen.push({
+                        label: n.getAttribute('aria-label'),
+                        readOnly: document.querySelector(
+                            'textarea[aria-label="GeoJSON"]'
+                        ).readOnly,
+                    })
+                })
+            }
+        })
+        obs.observe(document.body, { childList: true, subtree: true })
+        window.__overlayObserver = obs
+    })
+
+const overlaySeen = (page) => page.evaluate(() => window.__overlaySeen)
+
 async function edit(area, mutate) {
     const fc = await readText(area)
     mutate(fc)
@@ -278,5 +303,55 @@ test.describe('GeoJSON editor', () => {
         await expect
             .poll(async () => (await readText(area)).features.length)
             .toBe(2)
+    })
+
+    test('undo and redo work with the cursor in the editor', async ({
+        page,
+    }) => {
+        await openWithSeed(page)
+        const { editor, area } = await openEditor(page)
+        const gate = byName(await readText(area), 'Gate')
+        const fillOf = async () => (await readComponents(page))[gate.id]?.fill
+        const textColour = async () =>
+            byName(await readText(area), 'Gate').properties['marker-color']
+
+        await edit(area, (f) => {
+            byName(f, 'Gate').properties['marker-color'] = '#123456'
+        })
+        await expect.poll(fillOf).toBe('#123456')
+        await expect(editor.getByText('In sync with the map')).toBeVisible()
+
+        const busy = editor.getByTestId('geojson-history-busy')
+        await watchOverlay(page)
+        await area.press('ControlOrMeta+z')
+        if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+        await expect.poll(fillOf).toBe('#FF5630')
+        await expect(busy).toBeHidden()
+        await expect(area).not.toHaveAttribute('readonly', '')
+        await expect.poll(textColour).toBe('#FF5630')
+        expect(await overlaySeen(page)).toEqual([
+            { label: 'Undoing…', readOnly: true },
+        ])
+        await expect(area).toBeFocused()
+
+        await watchOverlay(page)
+        await area.press('ControlOrMeta+Shift+z')
+        await expect.poll(fillOf).toBe('#123456')
+        await expect.poll(textColour).toBe('#123456')
+        await expect(busy).toBeHidden()
+        expect(await overlaySeen(page)).toEqual([
+            { label: 'Redoing…', readOnly: true },
+        ])
+
+        await edit(area, (f) => {
+            byName(f, 'Gate').properties['marker-color'] = '#ABCDEF'
+        })
+        await watchOverlay(page)
+        await area.press('ControlOrMeta+z')
+        await expect.poll(textColour).toBe('#123456')
+        await expect(editor.getByText('In sync with the map')).toBeVisible()
+        await page.waitForTimeout(1000)
+        expect(await fillOf()).toBe('#123456')
+        expect(await overlaySeen(page)).toEqual([])
     })
 })
