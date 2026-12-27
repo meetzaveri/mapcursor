@@ -127,6 +127,18 @@ export default function IconPicker({
                                   : `No icons match “${query}”`}
                         </p>
                     )}
+                    <p className="mt-1.5 text-[11px] text-ink-muted">
+                        Icons:{' '}
+                        <a
+                            href="https://labs.mapbox.com/maki-icons/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline hover:text-ink"
+                        >
+                            Maki
+                        </a>{' '}
+                        by Mapbox
+                    </p>
                 </div>
             )}
         </div>
